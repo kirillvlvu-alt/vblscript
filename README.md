@@ -106,8 +106,9 @@ local DEFAULT = {
     S2_Opacity = 0.6, S2_Round = 0.5, S2_Stroke = 1, S2_StrokeW = 2,
     S2_Letters = 1, S2_LetterSize = 0.24, S2_DiagScale = 0.6,
     S2_LetterDist = 0.72, S2_LetterOp = 0.9, S2_Lines = 0,
-    S2_Knob = 0.42, S2_KnobOn = 1, S2_KnobSnap = 0,
+    S2_Knob = 0.42, S2_KnobSnap = 0,
     S2_Color = 1,
+    PointOn = 1, -- точка в центре (джойстик 1 и 2)
     -- кнопки
     BtnSize = 60, BtnOpacity = 0.55, BtnRound = 0.2,
     BtnLabels = 1, BtnStroke = 1, BtnLatch = 0, BtnColor = 1,
@@ -360,6 +361,7 @@ local function newStick(p, compass)
         if not compass then
             baseStroke.Color = editMode and BLUE or WHITE
             baseStroke.Transparency = editMode and 0 or (1 - math.min(1, o + 0.1))
+            knob.Visible = cfg.PointOn == 1 or editMode
             return
         end
 
@@ -370,7 +372,7 @@ local function newStick(p, compass)
         baseStroke.Color = editMode and BLUE or WHITE
         baseStroke.Transparency = editMode and 0 or (1 - math.min(1, o + 0.1))
 
-        knob.Visible = g("KnobOn") == 1 or editMode
+        knob.Visible = cfg.PointOn == 1 or editMode
 
         local lop = g("LetterOp")
         if editMode then lop = math.max(lop, 0.45) end
@@ -1150,14 +1152,14 @@ local dirsBtn, color2Btn
 do
     local P = newPage()
     pages.joy = P
-    P.header("Стик 1")
+    P.header("Джойстик 1")
 
-    P.toggle("Стик 1 включён",
-        "Показывает или прячет обычный круглый джойстик. Когда выключен, он не реагирует на касания. Можно держать включёнными оба стика сразу.",
+    P.toggle("Джойстик 1 включён",
+        "Показывает или прячет обычный круглый джойстик. Когда выключен, он не реагирует на касания. Можно держать включёнными оба джойстика сразу.",
         "On", resetS1)
 
     P.slider("Размер",
-        "Диаметр основания джойстика. Большой стик точнее, но занимает больше места на экране.",
+        "Диаметр основания джойстика. Большой джойстик точнее, но занимает больше места на экране.",
         90, 300,
         function() return cfg.Size end,
         function(v) cfg.Size = math.floor(v + 0.5); applyLayout() end, px)
@@ -1186,9 +1188,9 @@ do
         "Если палец ушёл дальше края круга, нейтраль подтягивается за ним. Так лёгкий сдвиг влево или вправо всегда даёт одинаково чуткий угол. Не работает, пока включено «Направление по касанию».",
         "Follow")
 
-    P.header("Стик 2 — поведение")
+    P.header("Джойстик 2 — поведение")
 
-    P.toggle("Стик 2 включён",
+    P.toggle("Джойстик 2 включён",
         "Включает круг с буквами W A S D и диагоналями. По умолчанию выключен. Включи и нажми «Перемещение», чтобы поставить его на удобное место.",
         "S2_On", resetS2)
 
@@ -1307,12 +1309,12 @@ do
 
     P.header("Точка в центре")
 
-    P.toggle("Точка (ручка)",
-        "Круглая точка в центре, как в первом стике. Едет за пальцем. Можно спрятать, если хватает подсветки буквы.",
-        "S2_KnobOn")
+    P.toggle("Точка",
+        "Круглая точка в центре джойстика. Работает в обоих режимах — и в первом, и во втором. Едет за пальцем. Можно спрятать, если хватает подсветки буквы.",
+        "PointOn")
 
     P.slider("Размер точки",
-        "Диаметр точки относительно круга. 42% — как в первом стике.",
+        "Диаметр точки относительно круга. 42% — как в первом джойстике.",
         0.1, 0.7,
         function() return cfg.S2_Knob end,
         function(v) cfg.S2_Knob = r2(v); applyLayout() end, pct)
@@ -1339,7 +1341,7 @@ do
         function(v) cfg.BtnSize = math.floor(v + 0.5); applyLayout() end, px)
 
     P.slider("Прозрачность кнопок",
-        "Видимость кнопок. 0% — невидимы, но работают. Не зависит от прозрачности стиков.",
+        "Видимость кнопок. 0% — невидимы, но работают. Не зависит от прозрачности джойстиков.",
         0, 1,
         function() return cfg.BtnOpacity end,
         function(v) cfg.BtnOpacity = r2(v); applyVisual() end, pct)
@@ -1499,7 +1501,7 @@ do
     P.header("Ball Predict")
 
     P.toggle("Предикт линии",
-        "Рисует в мире линию вперёд от персонажа, пока он в прыжке. Направление берётся из того, куда ты сейчас ведёшь стик или жмёшь кнопки, так видно, куда полетит сет.",
+        "Рисует в мире линию вперёд от персонажа, пока он в прыжке. Направление берётся из того, куда ты сейчас ведёшь джойстик или жмёшь кнопки, так видно, куда полетит сет.",
         "PredictOn")
 
     P.slider("Длина луча",
@@ -1723,13 +1725,13 @@ end
 
 local resetBtn = bottomButton("Сбросить", 12, 372, 112)
 makeHelp(panel, UDim2.fromOffset(128, 0), 378, "Сбросить",
-    "Возвращает ВСЕ настройки, позиции и размеры к значениям по умолчанию. Стик 2 при этом снова выключается. Отменить нельзя.")
+    "Возвращает ВСЕ настройки, позиции и размеры к значениям по умолчанию. Джойстик 2 при этом снова выключается. Отменить нельзя.")
 local closeBtn = bottomButton("Закрыть", 160, 372, 128)
 
 local killBtn = bottomButton("KILL SCRIPT", 12, 414, PANEL_W - 24 - 38)
 killBtn.BackgroundColor3 = Color3.fromRGB(140, 20, 20)
 makeHelp(panel, HELP_X, 420, "KILL SCRIPT",
-    "Полностью выключает скрипт: убирает стики, кнопки, меню и луч, возвращает стоковое управление Роблокса. Чтобы запустить снова, выполни скрипт заново.")
+    "Полностью выключает скрипт: убирает джойстики, кнопки, меню и луч, возвращает стоковое управление Роблокса. Чтобы запустить снова, выполни скрипт заново.")
 
 local function setEdit(on)
     editMode = on
