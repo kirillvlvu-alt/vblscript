@@ -715,24 +715,50 @@ bindDrag(gear,
 
 ---------------------------------------------------------------- панель
 local PANEL_W, PANEL_H = 300, 462
+local menuStyle = {
+    panel = Color3.fromRGB(20, 20, 20),
+    row = Color3.fromRGB(35, 35, 35),
+    edge = Color3.fromRGB(50, 50, 50),
+    text = Color3.fromRGB(200, 200, 200),
+    muted = Color3.fromRGB(150, 150, 150),
+    off = Color3.fromRGB(60, 60, 60),
+    on = Color3.fromRGB(60, 200, 100),
+    switches = {},
+}
+
+function menuStyle.card(parent, y, height)
+    local card = Instance.new("Frame")
+    card.Position = UDim2.fromOffset(12, y)
+    card.Size = UDim2.new(1, -24, 0, height)
+    card.BackgroundColor3 = menuStyle.row
+    card.BackgroundTransparency = 0.1
+    card.BorderSizePixel = 0
+    card.ZIndex = 11
+    card.Parent = parent
+    round(card, UDim.new(0, 6))
+    return card
+end
 
 local panel = Instance.new("Frame")
 panel.Size = UDim2.fromOffset(PANEL_W, PANEL_H)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(cfg.PanelX, cfg.PanelY)
-panel.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-panel.BackgroundTransparency = 0.08
+panel.BackgroundColor3 = menuStyle.panel
+panel.BackgroundTransparency = 0.05
+panel.BorderSizePixel = 0
 panel.Active = true
 panel.Visible = false
 panel.ZIndex = 10
 panel.Parent = gui
-round(panel, UDim.new(0, 12))
-stroke(panel, WHITE, 0.7, 1)
+round(panel, UDim.new(0, 10))
+stroke(panel, menuStyle.edge, 0, 1)
 
 local panelScale = Instance.new("UIScale", panel)
 local function fitPanel()
     local v = gui.AbsoluteSize
-    panelScale.Scale = math.clamp((v.Y - 10) / PANEL_H, 0.5, 1)
+    if v.X > 0 and v.Y > 0 then
+        panelScale.Scale = math.clamp(math.min((v.X - 10) / PANEL_W, (v.Y - 10) / PANEL_H), 0.3, 1)
+    end
 end
 fitPanel()
 
@@ -762,17 +788,18 @@ local r2 = function(v) return math.floor(v * 100 + 0.5) / 100 end
 local helpPopup = Instance.new("Frame")
 helpPopup.Position = UDim2.fromOffset(12, 104)
 helpPopup.Size = UDim2.new(1, -24, 0, 176)
-helpPopup.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+helpPopup.BackgroundColor3 = menuStyle.row
+helpPopup.BorderSizePixel = 0
 helpPopup.Active = true
 helpPopup.Visible = false
 helpPopup.ZIndex = 30
 helpPopup.Parent = panel
 round(helpPopup, UDim.new(0, 10))
-stroke(helpPopup, BLUE, 0.3, 1.5)
+stroke(helpPopup, menuStyle.edge, 0, 1)
 
 local popTitle = label(helpPopup, "", 8, 18)
 popTitle.TextSize = 14
-popTitle.TextColor3 = BLUE
+popTitle.TextColor3 = WHITE
 popTitle.ZIndex = 31
 
 local popBody = label(helpPopup, "", 30, 100)
@@ -797,9 +824,9 @@ local function hideHelp()
 end
 onTap(helpPopup, hideHelp)
 
-local function showHelp(name, text)
-    if helpPopup.Visible and helpOwner == name then return hideHelp() end
-    helpOwner = name
+local function showHelp(owner, name, text)
+    if helpPopup.Visible and helpOwner == owner then return hideHelp() end
+    helpOwner = owner
     popTitle.Text = name
     popBody.Text = text
     helpPopup.Visible = true
@@ -810,7 +837,8 @@ local function makeHelp(parent, x, y, name, text)
     local h = Instance.new("TextButton")
     h.Size = UDim2.fromOffset(22, 22)
     h.Position = UDim2.new(x.X.Scale, x.X.Offset, 0, y)
-    h.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+    h.BackgroundColor3 = menuStyle.edge
+    h.BorderSizePixel = 0
     h.Text = "?"
     h.TextColor3 = Color3.fromRGB(190, 190, 190)
     h.Font = Enum.Font.GothamBold
@@ -819,34 +847,38 @@ local function makeHelp(parent, x, y, name, text)
     h.ZIndex = 12
     h.Parent = parent
     round(h)
-    onTap(h, function() showHelp(name, text) end)
+    onTap(h, function() showHelp(h, name, text) end)
     return h
 end
 local HELP_X = UDim2.new(1, -36, 0, 0)
 
 ---------------- ползунок: хватается только за ручку, тап по полосе ставит значение
 local function makeSlider(parent, title, y, min, max, getv, setv, fmt)
-    local lbl = label(parent, "", y)
-    lbl.Size = UDim2.new(1, -50, 0, 18)
+    menuStyle.card(parent, y, 48)
+    local lbl = label(parent, "", y + 3)
+    lbl.Position = UDim2.fromOffset(22, y + 3)
+    lbl.Size = UDim2.new(1, -66, 0, 18)
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextColor3 = menuStyle.text
 
     local hit = Instance.new("Frame")
     hit.BackgroundTransparency = 1
-    hit.Position = UDim2.fromOffset(12, y + 20)
-    hit.Size = UDim2.new(1, -24, 0, 28)
+    hit.Position = UDim2.fromOffset(24, y + 20)
+    hit.Size = UDim2.new(1, -48, 0, 28)
     hit.ZIndex = 11
     hit.Parent = parent
 
     local track = Instance.new("Frame")
     track.Position = UDim2.new(0, 0, 0.5, -3)
     track.Size = UDim2.new(1, 0, 0, 6)
-    track.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+    track.BackgroundColor3 = menuStyle.off
     track.BorderSizePixel = 0
     track.ZIndex = 11
     track.Parent = hit
     round(track)
 
     local fill = Instance.new("Frame")
-    fill.BackgroundColor3 = BLUE
+    fill.BackgroundColor3 = menuStyle.on
     fill.BorderSizePixel = 0
     fill.ZIndex = 12
     fill.Parent = track
@@ -894,8 +926,19 @@ local function makeSlider(parent, title, y, min, max, getv, setv, fmt)
 end
 
 ---------------- заголовок панели (тащи, чтобы двигать)
-local titleLabel = label(panel, "Настройки  (тащи за заголовок)", 8, 20, Enum.TextXAlignment.Center)
+local titleLabel = label(panel, "NyxJoystick", 5, 20, Enum.TextXAlignment.Center)
+titleLabel.TextSize = 14
 titleLabel.Active = true
+do
+    local divider = Instance.new("Frame")
+    divider.AnchorPoint = Vector2.new(0.5, 0)
+    divider.Position = UDim2.new(0.5, 0, 0, 27)
+    divider.Size = UDim2.new(0.8, 0, 0, 1)
+    divider.BackgroundColor3 = menuStyle.edge
+    divider.BorderSizePixel = 0
+    divider.ZIndex = 11
+    divider.Parent = panel
+end
 local pStart, pPos = Vector2.zero, Vector2.zero
 bindDrag(titleLabel,
     function(i)
@@ -915,15 +958,17 @@ local function rowButton(parent, text, y, h)
     local b = Instance.new("TextButton")
     b.Position = UDim2.fromOffset(12, y)
     b.Size = UDim2.new(1, -50, 0, h or 32)
-    b.BackgroundColor3 = GREY
+    b.BackgroundColor3 = menuStyle.row
+    b.BackgroundTransparency = 0.1
+    b.BorderSizePixel = 0
     b.Text = text
-    b.TextColor3 = WHITE
-    b.Font = Enum.Font.GothamBold
+    b.TextColor3 = menuStyle.text
+    b.Font = Enum.Font.Gotham
     b.TextSize = 12
     b.AutoButtonColor = true
     b.ZIndex = 11
     b.Parent = parent
-    round(b, UDim.new(0, 8))
+    round(b, UDim.new(0, 6))
     return b
 end
 
@@ -939,9 +984,56 @@ local OPTAPI = {
     undoAll = function() end,
 }
 
-local function onoff(b, text, v, color)
-    b.Text = text .. ": " .. (v == 1 and "ВКЛ" or "ВЫКЛ")
-    b.BackgroundColor3 = v == 1 and (color or ON) or GREY
+function menuStyle.switch(parent, text, y, height)
+    local b = rowButton(parent, "", y, height)
+    b.AutoButtonColor = false
+
+    local caption = label(b, text, 0)
+    caption.Position = UDim2.fromOffset(10, 0)
+    caption.Size = UDim2.new(1, -66, 1, 0)
+    caption.Font = Enum.Font.Gotham
+    caption.TextSize = 12
+    caption.TextColor3 = menuStyle.text
+    caption.TextTruncate = Enum.TextTruncate.AtEnd
+    caption.ZIndex = 12
+
+    local track = Instance.new("Frame")
+    track.Size = UDim2.fromOffset(40, 18)
+    track.Position = UDim2.new(1, -50, 0.5, -9)
+    track.BackgroundColor3 = menuStyle.off
+    track.BorderSizePixel = 0
+    track.ZIndex = 12
+    track.Parent = b
+    round(track)
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.fromOffset(14, 14)
+    knob.Position = UDim2.new(0, 3, 0.5, -7)
+    knob.BackgroundColor3 = WHITE
+    knob.BorderSizePixel = 0
+    knob.ZIndex = 13
+    knob.Parent = track
+    round(knob)
+
+    menuStyle.switches[b] = { caption = caption, track = track, knob = knob }
+    return b
+end
+
+function menuStyle.setSwitch(b, enabled)
+    local s = menuStyle.switches[b]
+    if s.enabled == enabled then return end
+    local color = enabled and menuStyle.on or menuStyle.off
+    local position = enabled and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+    if s.enabled == nil then
+        s.track.BackgroundColor3 = color
+        s.knob.Position = position
+    else
+        local service = game:GetService("TweenService")
+        local info = TweenInfo.new(0.15)
+        service:Create(s.track, info, { BackgroundColor3 = color }):Play()
+        service:Create(s.knob, info, { Position = position }):Play()
+    end
+    s.enabled = enabled
 end
 
 -- конструктор страницы: элементы встают друг под другом сами
@@ -953,6 +1045,7 @@ local function newPage()
     sf.Size = UDim2.new(1, 0, 0, 258)
     sf.CanvasSize = UDim2.fromOffset(0, 0)
     sf.ScrollBarThickness = 4
+    sf.ScrollBarImageColor3 = menuStyle.muted
     sf.ScrollingDirection = Enum.ScrollingDirection.Y
     sf.ZIndex = 11
     sf.Parent = panel
@@ -961,31 +1054,43 @@ local function newPage()
 
     function P.header(text)
         local l = label(sf, text, P.y + 2, 16)
-        l.TextColor3 = BLUE
+        l.TextColor3 = WHITE
         l.TextSize = 12
-        P.y += 24
+        local divider = Instance.new("Frame")
+        divider.Position = UDim2.fromOffset(12, P.y + 20)
+        divider.Size = UDim2.new(1, -24, 0, 1)
+        divider.BackgroundColor3 = menuStyle.edge
+        divider.BorderSizePixel = 0
+        divider.ZIndex = 11
+        divider.Parent = sf
+        P.y += 28
     end
 
     function P.slider(name, help, min, max, getv, setv, fmt, dyn)
         local refresh = makeSlider(sf, dyn or name, P.y, min, max, getv, setv, fmt)
-        makeHelp(sf, HELP_X, P.y - 2, name, help)
+        makeHelp(sf, HELP_X, P.y + 2, name, help)
         table.insert(refreshers, refresh)
         P.y += 54
         return refresh
     end
 
-    function P.toggle(name, help, key, after, color)
-        local b = rowButton(sf, "", P.y)
+    function P.switch(name, help, fn)
+        local b = menuStyle.switch(sf, name, P.y)
         makeHelp(sf, HELP_X, P.y + 5, name, help)
-        table.insert(togList, { btn = b, name = name, key = key, color = color })
-        onTap(b, function()
+        onTap(b, fn)
+        P.y += 38
+        return b
+    end
+
+    function P.toggle(name, help, key, after)
+        local b = P.switch(name, help, function()
             cfg[key] = 1 - cfg[key]
             if after then after() end
             applyLayout()
             refreshToggles()
             saveCfg()
         end)
-        P.y += 38
+        table.insert(togList, { btn = b, key = key })
         return b
     end
 
@@ -1008,42 +1113,44 @@ local function resetS1() stick1.reset() end
 local function resetS2() stick2.reset() end
 
 ---------------- верх панели
-local editBtn = rowButton(panel, "Перемещение: ВЫКЛ", 30, 34)
+local editBtn = menuStyle.switch(panel, "Перемещение", 32, 32)
+menuStyle.setSwitch(editBtn, false)
 makeHelp(panel, HELP_X, 36, "Перемещение",
     "Режим расстановки. Пока он включён, джойстики и кнопки не двигают персонажа, а перетаскиваются пальцем по экрану. Всё подсвечивается синим, даже если прозрачность 0%. Положение сохраняется само. Нажатие на кнопку в этом режиме выбирает её для настройки размера.")
 
----------------- вкладки (5 штук)
-local TAB_W = 42
+---------------- вкладки
+local TAB_W = (PANEL_W - 24 - 3 * 4) / 4
 local tabs = {}
 local function makeTab(i, text, name)
     local b = Instance.new("TextButton")
     b.Position = UDim2.fromOffset(12 + (i - 1) * (TAB_W + 4), 70)
     b.Size = UDim2.fromOffset(TAB_W, 28)
-    b.BackgroundColor3 = GREY
+    b.BackgroundColor3 = menuStyle.row
+    b.BorderSizePixel = 0
     b.Text = text
-    b.TextColor3 = WHITE
+    b.TextColor3 = menuStyle.text
     b.Font = Enum.Font.GothamBold
-    b.TextSize = 9
+    b.TextSize = 11
     b.AutoButtonColor = true
     b.ZIndex = 11
     b.Parent = panel
-    round(b, UDim.new(0, 8))
+    round(b, UDim.new(0, 6))
     tabs[name] = b
     return b
 end
-makeTab(1, "Стик 1", "joy")
-makeTab(2, "Стик 2", "cmp")
-makeTab(3, "Вид 2", "vw")
-makeTab(4, "Кнопки", "btn")
-makeTab(5, "Луч", "ray")
-makeTab(6, "Опт.", "opt")
+makeTab(1, "Джостики", "joy")
+makeTab(2, "Кнопки", "btn")
+makeTab(3, "Полезное", "ray")
+makeTab(4, "Опт.", "opt")
 
 local pages = {}
 
----------------- страница «Стик 1»
+---------------- страница «Джостики»
+local dirsBtn, color2Btn
 do
     local P = newPage()
     pages.joy = P
+    P.header("Стик 1")
 
     P.toggle("Стик 1 включён",
         "Показывает или прячет обычный круглый джойстик. Когда выключен, он не реагирует на касания. Можно держать включёнными оба стика сразу.",
@@ -1079,18 +1186,11 @@ do
         "Если палец ушёл дальше края круга, нейтраль подтягивается за ним. Так лёгкий сдвиг влево или вправо всегда даёт одинаково чуткий угол. Не работает, пока включено «Направление по касанию».",
         "Follow")
 
-    P.finish()
-end
-
----------------- страница «Стик 2» (поведение)
-local dirsBtn, color2Btn
-do
-    local P = newPage()
-    pages.cmp = P
+    P.header("Стик 2 — поведение")
 
     P.toggle("Стик 2 включён",
         "Включает круг с буквами W A S D и диагоналями. По умолчанию выключен. Включи и нажми «Перемещение», чтобы поставить его на удобное место.",
-        "S2_On", resetS2, GREEN)
+        "S2_On", resetS2)
 
     P.slider("Размер",
         "Диаметр круга. Чем больше, тем шире каждый сектор и тем легче попасть в нужное направление.",
@@ -1137,15 +1237,7 @@ do
         "Если палец ушёл за край круга, нейтраль подтягивается за ним. Работает только если «Направление по касанию» выключено.",
         "S2_Follow")
 
-    P.finish()
-end
-
----------------- страница «Вид 2»
-do
-    local P = newPage()
-    pages.vw = P
-
-    P.header("Круг")
+    P.header("Вид 2 — круг")
 
     P.slider("Прозрачность",
         "Видимость заливки круга. 0% — круг невидим, но работает.",
@@ -1293,7 +1385,8 @@ do
         local b = Instance.new("TextButton")
         b.Position = UDim2.fromOffset(12 + c * 93, GRID_Y + r * 28)
         b.Size = UDim2.fromOffset(90, 25)
-        b.BackgroundColor3 = GREY
+        b.BackgroundColor3 = menuStyle.row
+        b.BorderSizePixel = 0
         b.Text = text
         b.TextColor3 = WHITE
         b.Font = Enum.Font.GothamBold
@@ -1301,7 +1394,7 @@ do
         b.AutoButtonColor = true
         b.ZIndex = 11
         b.Parent = sf
-        round(b, UDim.new(0, 8))
+        round(b, UDim.new(0, 6))
         return b
     end
 
@@ -1356,18 +1449,18 @@ do
     P.finish()
 end
 
----------------- страница «Луч»
+---------------- страница «Полезное»
 do
     local P = newPage()
     pages.ray = P
 
     local function featureToggle(title, help, key, set)
         local button
-        button = P.action(title, help, function()
+        button = P.switch(title, help, function()
             extras[set](not extras[key])
-            onoff(button, title, extras[key] and 1 or 0)
+            menuStyle.setSwitch(button, extras[key])
         end)
-        onoff(button, title, 0)
+        menuStyle.setSwitch(button, extras[key])
     end
 
     featureToggle("Directional Jump",
@@ -1377,28 +1470,37 @@ do
         "Разноцветные линии из головы игроков другой команды в направлении их взгляда. Игроки с той же командой не отображаются.",
         "lines", "setLines")
 
-    local distanceLabel = label(P.frame, "Line Dist", P.y + 6, 28)
-    distanceLabel.Size = UDim2.fromOffset(105, 28)
-    local distanceValue = label(P.frame, tostring(extras.distance), P.y + 6, 28, Enum.TextXAlignment.Center)
-    distanceValue.Position = UDim2.fromOffset(165, P.y + 6)
-    distanceValue.Size = UDim2.fromOffset(40, 28)
-    local function distanceButton(text, x, step)
-        local button = rowButton(P.frame, text, P.y + 6, 28)
-        button.Position = UDim2.fromOffset(x, P.y + 6)
-        button.Size = UDim2.fromOffset(32, 28)
+    local distanceRow = menuStyle.card(P.frame, P.y, 38)
+    local distanceLabel = label(distanceRow, "Line Dist", 0, 38)
+    distanceLabel.Position = UDim2.fromOffset(10, 0)
+    distanceLabel.Size = UDim2.fromOffset(105, 38)
+    distanceLabel.Font = Enum.Font.Gotham
+    distanceLabel.TextColor3 = menuStyle.text
+    distanceLabel.ZIndex = 12
+    local distanceValue = label(distanceRow, tostring(extras.distance), 0, 38, Enum.TextXAlignment.Center)
+    distanceValue.Position = UDim2.new(1, -81, 0, 0)
+    distanceValue.Size = UDim2.fromOffset(40, 38)
+    distanceValue.ZIndex = 12
+    local function distanceButton(text, right, step)
+        local button = rowButton(distanceRow, text, 7, 24)
+        button.Position = UDim2.new(1, right, 0, 7)
+        button.Size = UDim2.fromOffset(24, 24)
+        button.BackgroundColor3 = menuStyle.edge
+        button.Font = Enum.Font.GothamBold
+        button.ZIndex = 12
         onTap(button, function()
             extras.distance = math.clamp(extras.distance + step, 0, 100)
             distanceValue.Text = tostring(extras.distance)
         end)
     end
-    distanceButton("-", 133, -10)
-    distanceButton("+", 205, 10)
+    distanceButton("−", -108, -10)
+    distanceButton("+", -38, 10)
     P.y += 44
     P.header("Ball Predict")
 
     P.toggle("Предикт линии",
         "Рисует в мире линию вперёд от персонажа, пока он в прыжке. Направление берётся из того, куда ты сейчас ведёшь стик или жмёшь кнопки, так видно, куда полетит сет.",
-        "PredictOn", nil, GREEN)
+        "PredictOn")
 
     P.slider("Длина луча",
         "Длина линии в стадах (studs).",
@@ -1448,7 +1550,7 @@ do
 
     P.toggle("Оптимизация (всё)",
         "Главный выключатель. Выключишь, и всё ниже вернётся как было. Отдельные пункты ниже можно включать и выключать по одному.",
-        "OptOn", R, GREEN)
+        "OptOn", R)
 
     P.header("Свет и графика")
 
@@ -1546,7 +1648,7 @@ end
 ---------------- обновление переключателей
 function refreshToggles()
     for _, t in ipairs(togList) do
-        onoff(t.btn, t.name, cfg[t.key], t.color)
+        menuStyle.setSwitch(t.btn, cfg[t.key] == 1)
     end
 
     dirsBtn.Text = "Направлений: " .. cfg.S2_Dirs
@@ -1566,9 +1668,9 @@ function refreshToggles()
         if not on then all = false end
         local cell = gridCells[k.id]
         if selectMode then
-            cell.BackgroundColor3 = (k.id == selId) and Color3.fromRGB(200, 150, 0) or GREY
+            cell.BackgroundColor3 = (k.id == selId) and Color3.fromRGB(200, 150, 0) or menuStyle.row
         else
-            cell.BackgroundColor3 = on and ON or GREY
+            cell.BackgroundColor3 = on and ON or menuStyle.row
         end
     end
     modeBtn.Text = selectMode and "ВЫБОР ⇄" or "ПОКАЗ ⇄"
@@ -1591,7 +1693,8 @@ local function showTab(name)
         pg.frame.Visible = (n == name)
     end
     for n, b in pairs(tabs) do
-        b.BackgroundColor3 = (n == name) and ON or GREY
+        b.BackgroundColor3 = (n == name) and menuStyle.edge or menuStyle.row
+        b.TextColor3 = (n == name) and menuStyle.on or menuStyle.text
     end
 end
 showTab("joy")
@@ -1604,15 +1707,17 @@ local function bottomButton(text, x, y, w)
     local b = Instance.new("TextButton")
     b.Position = UDim2.fromOffset(x, y)
     b.Size = UDim2.fromOffset(w, 34)
-    b.BackgroundColor3 = GREY
+    b.BackgroundColor3 = menuStyle.row
+    b.BackgroundTransparency = 0.1
+    b.BorderSizePixel = 0
     b.Text = text
-    b.TextColor3 = WHITE
-    b.Font = Enum.Font.GothamBold
+    b.TextColor3 = menuStyle.text
+    b.Font = Enum.Font.Gotham
     b.TextSize = 12
     b.AutoButtonColor = true
     b.ZIndex = 11
     b.Parent = panel
-    round(b, UDim.new(0, 8))
+    round(b, UDim.new(0, 6))
     return b
 end
 
@@ -1631,8 +1736,8 @@ local function setEdit(on)
     stick1.reset()
     stick2.reset()
     clearButtons()
-    editBtn.Text = on and "Перемещение: ВКЛ (тяни элементы)" or "Перемещение: ВЫКЛ"
-    editBtn.BackgroundColor3 = on and ON or GREY
+    menuStyle.switches[editBtn].caption.Text = on and "Перемещение (тяни элементы)" or "Перемещение"
+    menuStyle.setSwitch(editBtn, on)
     applyVisual()
 end
 
