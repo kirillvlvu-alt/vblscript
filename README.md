@@ -121,6 +121,13 @@ local DEFAULT = {
     OptGC = 1, OptMemLimit = 1400,
     LineWidth = 0.2, MarkerSize = 1.5,
     ColorR = 0, ColorG = 255, ColorB = 255,
+    -- хитбоксы
+    HitboxOn = 0,
+    HitboxSize = 6,
+    HitboxTransparency = 0.15,
+    HitboxR = 0,
+    HitboxG = 255,
+    HitboxB = 255,
     -- интерфейс
     GearX = 0.92, GearY = 0.2,
     PanelX = 0.5, PanelY = 0.5,
@@ -1498,6 +1505,43 @@ do
     distanceButton("−", -108, -10)
     distanceButton("+", -38, 10)
     P.y += 44
+    P.header("Хитбоксы мяча")
+
+    P.toggle("Хитбоксы включены",
+        "Изменяет существующий BoundingBox у мячей с тегом Ball. Выключение восстанавливает исходный размер.",
+        "HitboxOn")
+
+    P.slider("Размер хитбокса",
+        "Полный размер по каждой оси в studs. 6 означает 6 × 6 × 6, не радиус.",
+        1, 20,
+        function() return cfg.HitboxSize end,
+        function(v)
+            cfg.HitboxSize = math.floor(v * 10 + 0.5) / 10
+        end,
+        f1)
+
+    P.slider("Прозрачность контура",
+        "0 — видимый контур; 1 — невидимый. Внутренняя заливка отключена.",
+        0, 1,
+        function() return cfg.HitboxTransparency end,
+        function(v)
+            cfg.HitboxTransparency = math.floor(v * 100 + 0.5) / 100
+        end,
+        f2)
+
+    for _, channel in ipairs({ "R", "G", "B" }) do
+        local key = "Hitbox" .. channel
+
+        P.slider("Цвет контура " .. channel,
+            "Компонент цвета от 0 до 255.",
+            0, 255,
+            function() return cfg[key] end,
+            function(v)
+                cfg[key] = math.floor(v + 0.5)
+            end,
+            int)
+    end
+    
     P.header("Ball Predict")
 
     P.toggle("Предикт линии",
@@ -2018,6 +2062,168 @@ do
     end
 end
 -- DIRECTIONAL JUMP + PLAYER LINES: end runtime
+
+---------------------------------------------------------------- ХИТБОКСЫ МЯЧА
+do
+    local CS = game:GetService("CollectionService")
+    local tracked = {}
+    local owned = {}
+    local stopped = false
+
+    local function bounded(value, fallback, minimum, maximum)
+        if type(value) ~= "number"
+            or value ~= value
+            or value == math.huge
+            or value == -math.huge then
+            return fallback
+        end
+
+        return math.clamp(value, minimum, maximum)
+    end
+
+    local function findHitbox(ball)
+        if not ball:IsDescendantOf(WS) then
+            return nil
+        end
+
+        if ball:IsA("BasePart") then
+            return ball
+        end
+
+        if not ball:IsA("Model") then
+            return nil
+        end
+
+        local box = ball:FindFirstChild("BoundingBox", true)
+        if box and box:IsA("BasePart") then
+            return box
+        end
+
+        local primary = ball.PrimaryPart
+        if primary and primary.CanQuery then
+            return primary
+        end
+
+        -- Случайные декоративные части не изменяем.
+        return nil
+    end
+
+    local function restore(ball)
+        local data = tracked[ball]
+        if not data then return end
+
+        tracked[ball] = nil
+        owned[data.outline] = nil
+        data.outline:Destroy()
+
+        -- Не перезаписываем размер, уже изменённый другим кодом.
+        if data.part.Parent
+            and data.part.Size == data.appliedSize then
+            data.part.Size = data.originalSize
+        end
+    end
+
+    local function clear()
+        while true do
+            local ball = next(tracked)
+            if not ball then break end
+            restore(ball)
+        end
+    end
+
+    -- Защищаем собственные контуры от оптимизатора этого скрипта.
+    local previousOwns = extras.owns
+    local ownsWrapper = function(object)
+        return owned[object] == true or previousOwns(object)
+    end
+    extras.owns = ownsWrapper
+
+    local removedConnection =
+        CS:GetInstanceRemovedSignal("Ball"):Connect(restore)
+
+    local updateConnection = RunService.PreSimulation:Connect(function()
+        if stopped then return end
+
+        if not alive or cfg.HitboxOn ~= 1 then
+            clear()
+            return
+        end
+
+        local size = bounded(cfg.HitboxSize, 6, 1, 20)
+        local desiredSize = Vector3.new(size, size, size)
+        local transparency = bounded(
+            cfg.HitboxTransparency, 0.15, 0, 1
+        )
+        local color = Color3.fromRGB(
+            bounded(cfg.HitboxR, 0, 0, 255),
+            bounded(cfg.HitboxG, 255, 0, 255),
+            bounded(cfg.HitboxB, 255, 0, 255)
+        )
+
+        for ball, data in pairs(tracked) do
+            if not CS:HasTag(ball, "Ball")
+                or findHitbox(ball) ~= data.part
+                or data.outline.Parent ~= gui then
+                restore(ball)
+            end
+        end
+
+        for _, ball in ipairs(CS:GetTagged("Ball")) do
+            local part = findHitbox(ball)
+
+            if part then
+                local data = tracked[ball]
+
+                if not data then
+                    local outline = Instance.new("Highlight")
+                    outline.Name = "NyxHitboxOutline"
+                    outline.Adornee = part
+                    outline.FillTransparency = 1
+                    outline.OutlineTransparency = transparency
+                    outline.OutlineColor = color
+                    outline.DepthMode = Enum.HighlightDepthMode.Occluded
+
+                    data = {
+                        part = part,
+                        originalSize = part.Size,
+                        appliedSize = part.Size,
+                        outline = outline,
+                    }
+
+                    tracked[ball] = data
+                    owned[outline] = true
+                    outline.Parent = gui
+                end
+
+                if part.Size ~= desiredSize then
+                    part.Size = desiredSize
+                end
+
+                data.appliedSize = desiredSize
+                data.outline.FillTransparency = 1
+                data.outline.OutlineTransparency = transparency
+                data.outline.OutlineColor = color
+            end
+        end
+    end)
+
+    local previousCleanup = extras.cleanup
+
+    function extras.cleanup()
+        if not stopped then
+            stopped = true
+            updateConnection:Disconnect()
+            removedConnection:Disconnect()
+            clear()
+
+            if extras.owns == ownsWrapper then
+                extras.owns = previousOwns
+            end
+        end
+
+        previousCleanup()
+    end
+end
 
 ---------------------------------------------------------------- очистка
 local function cleanup()
