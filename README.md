@@ -135,12 +135,21 @@ local DEFAULT = {
     -- хитбоксы
     HitboxOn = 0,
     HitboxSize = 6,
-    HitboxLineWidth = 0.015,
     HitboxFillTransparency = 1,
-    HitboxTransparency = 0.15,
     HitboxR = 0,
     HitboxG = 255,
     HitboxB = 255,
+    GreySkyOn = 0,
+    NoShadowsOn = 0,
+    WorldSaturation = 0,
+    WorldTintOn = 0,
+    WorldTintR = 255,
+    WorldTintG = 255,
+    WorldTintB = 255,
+    HitboxRainbowOn = 0,
+    HitboxRainbowPeriod = 8,
+    HitboxRainbowSaturation = 1,
+    HitboxRainbowBrightness = 1,
     -- интерфейс
     GearX = 0.92, GearY = 0.2,
     PanelX = 0.5, PanelY = 0.5,
@@ -150,6 +159,28 @@ for _, k in ipairs(KEYS) do
     DEFAULT[K(k.id, "X")] = COLS[k.c + 1]
     DEFAULT[K(k.id, "Y")] = ROWS[k.r + 1]
     DEFAULT[K(k.id, "Scale")] = 1
+end
+
+-- Общие пользовательские цвета: хранятся числами в существующем JSON.
+for index, packed in ipairs({
+    0xFF7096,
+    0x70D6FF,
+    0xB388FF,
+    0xFFFFFF,
+}) do
+    DEFAULT["CustomColor" .. index] = packed
+end
+
+DEFAULT.HitboxCustomCycle = 0
+
+for index, rgb in ipairs({
+    { 255, 70, 100 },
+    { 0, 220, 255 },
+    { 170, 80, 255 },
+}) do
+    DEFAULT["Cycle" .. index .. "R"] = rgb[1]
+    DEFAULT["Cycle" .. index .. "G"] = rgb[2]
+    DEFAULT["Cycle" .. index .. "B"] = rgb[3]
 end
 
 ---------------------------------------------------------------- конфиг
@@ -1129,6 +1160,172 @@ local function newPage()
         return b
     end
 
+    function P.palette(title, prefix)
+        P.header(title)
+
+        local function readColor()
+            return Color3.fromRGB(
+                math.clamp(cfg[prefix .. "R"], 0, 255),
+                math.clamp(cfg[prefix .. "G"], 0, 255),
+                math.clamp(cfg[prefix .. "B"], 0, 255)
+            )
+        end
+
+        local function unpackColor(packed)
+            return Color3.fromRGB(
+                math.floor(packed / 65536) % 256,
+                math.floor(packed / 256) % 256,
+                packed % 256
+            )
+        end
+
+        local function colorHex(color)
+            return string.format(
+                "%02X%02X%02X",
+                math.floor(color.R * 255 + 0.5),
+                math.floor(color.G * 255 + 0.5),
+                math.floor(color.B * 255 + 0.5)
+            )
+        end
+
+        local selectedSlot = 1
+        local customButtons = {}
+
+        local editor = Instance.new("TextBox")
+        editor.Name = "ColorHex"
+        editor.Position = UDim2.fromOffset(12, P.y)
+        editor.Size = UDim2.new(1, -24, 0, 36)
+        editor.BackgroundColor3 = menuStyle.row
+        editor.TextColor3 = WHITE
+        editor.Font = Enum.Font.Code
+        editor.TextSize = 16
+        editor.ClearTextOnFocus = false
+        editor.PlaceholderText = "#RRGGBB, например #00FFFF"
+        editor.ZIndex = 12
+        editor.Parent = P.frame
+        round(editor, UDim.new(0, 6))
+        P.y += 42
+
+        local function refreshPalette()
+            local color = readColor()
+
+            if not editor:IsFocused() then
+                editor.Text = "#" .. colorHex(color)
+            end
+
+            -- Цвет рамки показывает выбранный текущий цвет.
+            editor.BorderSizePixel = 2
+            editor.BorderColor3 = color
+
+            for index, button in ipairs(customButtons) do
+                button.BackgroundColor3 =
+                    unpackColor(cfg["CustomColor" .. index])
+
+                button.Text = index == selectedSlot
+                    and ("✓ " .. index)
+                    or tostring(index)
+            end
+        end
+
+        local function applyColor(color)
+            cfg[prefix .. "R"] = math.floor(color.R * 255 + 0.5)
+            cfg[prefix .. "G"] = math.floor(color.G * 255 + 0.5)
+            cfg[prefix .. "B"] = math.floor(color.B * 255 + 0.5)
+            saveCfg()
+            refreshPalette()
+        end
+
+        local function addRow(colors, custom)
+            local count = #colors
+
+            for index, value in ipairs(colors) do
+                local button = Instance.new("TextButton")
+                button.Name = "PaletteColor"
+                button.Position = UDim2.new(
+                    (index - 1) / count,
+                    12,
+                    0,
+                    P.y
+                )
+                button.Size = UDim2.new(1 / count, -24, 0, 32)
+                button.BackgroundColor3 = unpackColor(value)
+                button.BorderSizePixel = 0
+                button.Text = custom and tostring(index) or ""
+                button.TextColor3 = WHITE
+                button.TextStrokeColor3 = Color3.new(0, 0, 0)
+                button.TextStrokeTransparency = 0
+                button.Font = Enum.Font.GothamBold
+                button.TextSize = 15
+                button.ZIndex = 12
+                button.Parent = P.frame
+                round(button, UDim.new(0, 5))
+
+                if custom then
+                    customButtons[index] = button
+                end
+
+                onTap(button, function()
+                    if custom then
+                        selectedSlot = index
+                        applyColor(unpackColor(
+                            cfg["CustomColor" .. index]
+                        ))
+                    else
+                        applyColor(unpackColor(value))
+                    end
+                end)
+            end
+
+            P.y += 38
+        end
+
+        addRow({
+            0xFFFFFF, 0xFF4545, 0xFFAA00, 0xFFFF55,
+        }, false)
+
+        addRow({
+            0x55FF88, 0x00FFFF, 0x4488FF, 0xBB66FF,
+        }, false)
+
+        P.action("Применить HEX",
+            "Введи шесть символов HEX в поле выше. Например FF7096. Знак # необязателен.",
+            function()
+                local value = editor.Text
+                    :gsub("%s+", "")
+                    :gsub("^#", "")
+
+                if #value ~= 6 or not value:match("^%x+$") then
+                    editor.Text = "#" .. colorHex(readColor())
+                    editor.PlaceholderText = "Нужен формат #RRGGBB"
+                    return
+                end
+
+                applyColor(unpackColor(tonumber(value, 16)))
+            end)
+
+        P.header("Свои цвета: нажми слот для выбора")
+
+        addRow({
+            cfg.CustomColor1,
+            cfg.CustomColor2,
+            cfg.CustomColor3,
+            cfg.CustomColor4,
+        }, true)
+
+        P.action("Сохранить текущий цвет в выбранный слот",
+            "Перезаписывает выбранный слот 1–4. Пользовательские цвета общие для всех палитр и сохраняются в конфиге.",
+            function()
+                cfg["CustomColor" .. selectedSlot] =
+                    tonumber(colorHex(readColor()), 16)
+
+                saveCfg()
+                refreshPalette()
+            end)
+
+        table.insert(refreshers, refreshPalette)
+        refreshPalette()
+    end
+
     function P.finish()
         sf.CanvasSize = UDim2.fromOffset(0, P.y + 8)
     end
@@ -1168,6 +1365,7 @@ end
 makeTab(1, "Джостики", "joy")
 makeTab(2, "Кнопки", "btn")
 makeTab(3, "Полезное", "ray")
+makeTab(4, "Опт", "opt")
 
 local pages = {}
 
@@ -1553,24 +1751,6 @@ do
         end,
         f1)
 
-    P.slider("Прозрачность контура",
-        "0 — видимый контур; 1 — невидимый. Внутренняя заливка отключена.",
-        0, 1,
-        function() return cfg.HitboxTransparency end,
-        function(v)
-            cfg.HitboxTransparency = math.floor(v * 100 + 0.5) / 100
-        end,
-        f2)
-        
-        P.slider("Толщина контура",
-        "Толщина 3D-линии в studs. На расстоянии выглядит тоньше.",
-        0.005, 0.08,
-        function() return cfg.HitboxLineWidth end,
-        function(v)
-            cfg.HitboxLineWidth = math.floor(v * 1000 + 0.5) / 1000
-        end,
-        function(v) return string.format("%.3f", v) end)
-
     P.slider("Прозрачность заливки",
         "1 — заливки нет; 0 — непрозрачная сфера.",
         0, 1,
@@ -1581,19 +1761,48 @@ do
         end,
         f2)
 
-    for _, channel in ipairs({ "R", "G", "B" }) do
-        local key = "Hitbox" .. channel
-
-        P.slider("Цвет контура " .. channel,
-            "Компонент цвета от 0 до 255.",
-            0, 255,
-            function() return cfg[key] end,
-            function(v)
-                cfg[key] = math.floor(v + 0.5)
-            end,
-            int)
-    end
+    P.palette("Цвет заливки", "Hitbox")
     
+    P.toggle("RGB-переливание заливки",
+        "Плавно меняет оттенок заливки у всех мячей. При выключении возвращается выбранный цвет RGB.",
+        "HitboxRainbowOn")
+
+    P.slider("Время полного переливания",
+        "Сколько секунд занимает полный цикл цветов. Меньше — быстрее.",
+        2, 30,
+        function() return cfg.HitboxRainbowPeriod end,
+        function(v)
+            cfg.HitboxRainbowPeriod = math.floor(v * 10 + 0.5) / 10
+        end,
+        function(v) return string.format("%.1f с", v) end)
+
+    P.slider("Насыщенность переливания",
+        "0 — белый; 1 — насыщенные цвета.",
+        0, 1,
+        function() return cfg.HitboxRainbowSaturation end,
+        function(v)
+            cfg.HitboxRainbowSaturation =
+                math.floor(v * 100 + 0.5) / 100
+        end,
+        f2)
+
+    P.slider("Яркость переливания",
+        "Яркость цвета HSV. Это не источник света и не настройка прозрачности.",
+        0, 1,
+        function() return cfg.HitboxRainbowBrightness end,
+        function(v)
+            cfg.HitboxRainbowBrightness =
+                math.floor(v * 100 + 0.5) / 100
+        end,
+        f2)
+    
+        P.toggle("Переливание между выбранными цветами",
+        "При включённом RGB-переливании использует цикл 1 → 2 → 3 → 1 вместо полной радуги.",
+        "HitboxCustomCycle")
+
+    P.palette("Переливание: цвет 1", "Cycle1")
+    P.palette("Переливание: цвет 2", "Cycle2")
+    P.palette("Переливание: цвет 3", "Cycle3")
     P.header("Ball Predict")
 
     P.toggle("Предикт линии",
@@ -1637,6 +1846,42 @@ do
         function() return cfg.ColorB end,
         function(v) cfg.ColorB = math.floor(v + 0.5) end, int)
         
+        P.finish()
+end
+
+---------------- страница «Оптимизация»
+do
+    local P = newPage()
+    pages.opt = P
+    
+    P.header("Оформление мира")
+
+    P.toggle("Grey Sky",
+        "Серая атмосферная дымка и затемнение мира. Не заменяет текстуру неба. Выключение возвращает исходную атмосферу.",
+        "GreySkyOn")
+
+    P.toggle("Отключить тени",
+        "Отключает глобальные тени и CastShadow у деталей. При выключении восстанавливает сохранённые значения.",
+        "NoShadowsOn")
+
+    P.slider("Насыщенность",
+        "−1 — чёрно-белое изображение; 0 — без дополнительной коррекции; 1 — повышенная насыщенность.",
+        -1, 1,
+        function() return cfg.WorldSaturation end,
+        function(v)
+            cfg.WorldSaturation = math.floor(v * 100 + 0.5) / 100
+        end,
+        f2)
+       
+            P.header("Цвет мира")
+
+    P.toggle("Цветовой фильтр мира",
+        "Тонирует изображение через ColorCorrectionEffect. Не перекрашивает детали. Белый RGB 255/255/255 — нейтральный.",
+        "WorldTintOn")
+
+        P.palette("Цвет мира", "WorldTint")
+
+          
         P.header("FPS и память")
 
     P.toggle("Повышенный лимит FPS",
@@ -2054,28 +2299,19 @@ do
 end
 -- DIRECTIONAL JUMP + PLAYER LINES: end runtime
 
----------------------------------------------------------------- ХИТБОКСЫ МЯЧА
+---------------------------------------------------------------- ОБЛАСТЬ МЯЧА: ТОЛЬКО ЗАЛИВКА
 do
     local CS = game:GetService("CollectionService")
-    local SEGMENTS = 64
-    local RENDER_NAME = "NyxHitboxContour3D"
-
     local tracked = {}
     local owned = {}
     local stopped = false
-
-    local folder = Instance.new("Folder")
-    folder.Name = "NyxHitboxSpheres"
+    local elapsed = 0
 
     local previousOwns = extras.owns
     local ownsWrapper = function(object)
-        return owned[object] == true
-            or object == folder
-            or object:IsDescendantOf(folder)
-            or previousOwns(object)
+        return owned[object] == true or previousOwns(object)
     end
     extras.owns = ownsWrapper
-    folder.Parent = WS
 
     local function bounded(value, fallback, minimum, maximum)
         if type(value) ~= "number"
@@ -2084,15 +2320,20 @@ do
             or value == -math.huge then
             return fallback
         end
+
         return math.clamp(value, minimum, maximum)
     end
 
     local function getRoot(ball)
-        if not ball:IsDescendantOf(WS) then return nil end
+        if not ball:IsDescendantOf(WS) then
+            return nil
+        end
 
         if ball:IsA("BasePart") then
             return ball
-        elseif ball:IsA("Model") then
+        end
+
+        if ball:IsA("Model") then
             return ball.PrimaryPart
                 or ball:FindFirstChildWhichIsA("BasePart", true)
         end
@@ -2100,26 +2341,14 @@ do
         return nil
     end
 
-        local function removeBall(ball)
+    local function removeBall(ball)
         local data = tracked[ball]
         if not data then return end
 
         tracked[ball] = nil
-
-        -- Сначала удаляем линии, использующие Attachment.
-        for _, beam in ipairs(data.beams) do
-            owned[beam] = nil
-            beam:Destroy()
-        end
-
-        for _, point in ipairs(data.points) do
-            owned[point] = nil
-            point:Destroy()
-        end
-
-        data.container:Destroy()
+        owned[data.fill] = nil
+        data.fill:Destroy()
     end
-
 
     local function clear()
         while true do
@@ -2129,82 +2358,7 @@ do
         end
     end
 
-    local function createBall(ball, root)
-        local container = Instance.new("Folder")
-        container.Name = "BallArea"
-        container.Parent = folder
-
-        -- Сохраняем механизм отдельной query-сферы.
-        -- Размеры и видимость настоящего мяча не меняем.
-        local box = Instance.new("Part")
-        box.Name = "NyxExpandedBallSphere"
-        box.Shape = Enum.PartType.Ball
-        box.Size = Vector3.new(1, 1, 1)
-        box.CFrame = CFrame.new(root.Position)
-        box.Anchored = true
-        box.CanCollide = false
-        box.CanTouch = false
-        box.CanQuery = false
-        box.CastShadow = false
-        box.Transparency = 1
-        box.Parent = container
-
-        local points = {}
-        local beams = {}
-
-        for index = 1, SEGMENTS do
-            local point = Instance.new("Attachment")
-            point.Name = "NyxContourPoint"
-            owned[point] = true
-
-            -- Привязка к оригинальному мячу, не к догоняющей сфере.
-            point.Parent = root
-            points[index] = point
-        end
-
-        for index = 1, SEGMENTS do
-            local beam = Instance.new("Beam")
-            beam.Name = "NyxContourSegment"
-            beam.Attachment0 = points[index]
-            beam.Attachment1 = points[index % SEGMENTS + 1]
-            beam.Width0 = 0.015
-            beam.Width1 = 0.015
-            beam.FaceCamera = true
-            beam.Segments = 1
-            beam.LightEmission = 0
-            beam.LightInfluence = 0
-            beam.Enabled = false
-            owned[beam] = true
-            beam.Parent = root
-
-
-            beams[index] = beam
-        end
-
-        local fill = Instance.new("SphereHandleAdornment")
-        fill.Name = "NyxAreaFill"
-        fill.Adornee = root
-        fill.CFrame = CFrame.identity
-        fill.AlwaysOnTop = false
-        fill.ZIndex = -1
-        fill.Transparency = 1
-        fill.Visible = false
-        fill.Parent = container
-
-        local data = {
-            root = root,
-            container = container,
-            box = box,
-            points = points,
-            beams = beams,
-            fill = fill,
-        }
-
-        tracked[ball] = data
-        return data
-    end
-
-    local function syncBalls()
+    local function update()
         if stopped then return end
 
         if not alive or cfg.HitboxOn ~= 1 then
@@ -2212,23 +2366,106 @@ do
             return
         end
 
+        local radius = bounded(cfg.HitboxSize, 6, 1, 20) * 0.5
+        local transparency = bounded(
+            cfg.HitboxFillTransparency, 1, 0, 1
+        )
+                local color
+
+        if cfg.HitboxRainbowOn == 1 then
+            local period = bounded(
+                cfg.HitboxRainbowPeriod, 8, 2, 30
+            )
+            local saturation = bounded(
+                cfg.HitboxRainbowSaturation, 1, 0, 1
+            )
+            local brightness = bounded(
+                cfg.HitboxRainbowBrightness, 1, 0, 1
+            )
+
+            if cfg.HitboxCustomCycle == 1 then
+                local function cycleColor(index)
+                    local prefix = "Cycle" .. index
+
+                    return Color3.fromRGB(
+                        bounded(cfg[prefix .. "R"], 255, 0, 255),
+                        bounded(cfg[prefix .. "G"], 255, 0, 255),
+                        bounded(cfg[prefix .. "B"], 255, 0, 255)
+                    )
+                end
+
+                local phase = (os.clock() / period) % 1
+                local position = phase * 3
+                local first = math.floor(position) + 1
+                local second = first % 3 + 1
+                local fraction = position - math.floor(position)
+
+                color = cycleColor(first):Lerp(
+                    cycleColor(second),
+                    fraction
+                )
+            else
+                color = Color3.fromHSV(
+                    (os.clock() / period) % 1,
+                    saturation,
+                    brightness
+                )
+            end
+        else
+            color = Color3.fromRGB(
+                bounded(cfg.HitboxR, 0, 0, 255),
+                bounded(cfg.HitboxG, 255, 0, 255),
+                bounded(cfg.HitboxB, 255, 0, 255)
+            )
+        end
+
+
         for ball, data in pairs(tracked) do
             if not CS:HasTag(ball, "Ball")
                 or getRoot(ball) ~= data.root
-                or data.container.Parent ~= folder then
+                or data.fill.Parent ~= data.root then
                 removeBall(ball)
             end
         end
 
-        local diameter = bounded(cfg.HitboxSize, 6, 1, 20)
-        local size = Vector3.new(diameter, diameter, diameter)
-
         for _, ball in ipairs(CS:GetTagged("Ball")) do
             local root = getRoot(ball)
+
             if root then
-                local data = tracked[ball] or createBall(ball, root)
-                data.box.Size = size
-                data.box.CFrame = CFrame.new(root.Position)
+                local data = tracked[ball]
+
+                if not data then
+                    local fill = Instance.new("SphereHandleAdornment")
+                    fill.Name = "NyxAreaFill"
+                    fill.Adornee = root
+                    fill.CFrame = CFrame.identity
+                    fill.AlwaysOnTop = false
+                    fill.ZIndex = -1
+                    fill.Visible = false
+
+                    owned[fill] = true
+                    fill.Parent = root
+
+                    data = {
+                        root = root,
+                        fill = fill,
+                    }
+                    tracked[ball] = data
+                end
+
+                local fill = data.fill
+
+                if fill.Radius ~= radius then
+                    fill.Radius = radius
+                end
+                if fill.Color3 ~= color then
+                    fill.Color3 = color
+                end
+                if fill.Transparency ~= transparency then
+                    fill.Transparency = transparency
+                end
+
+                fill.Visible = transparency < 1
             end
         end
     end
@@ -2236,102 +2473,25 @@ do
     local removedConnection =
         CS:GetInstanceRemovedSignal("Ball"):Connect(removeBall)
 
-    local simulationConnection =
-        RunService.PreSimulation:Connect(syncBalls)
+    -- Проверяем настройки и новые мячи 5 раз в секунду.
+    -- Перемещение заливки наследуется от Adornee автоматически.
+    local heartbeatConnection = RunService.Heartbeat:Connect(function(dt)
+        elapsed += dt
 
-    RunService:BindToRenderStep(
-        RENDER_NAME,
-        Enum.RenderPriority.Last.Value + 1,
-        function()
-            if stopped or not alive then return end
-
-            if cfg.HitboxOn ~= 1 then
-                clear()
-                return
-            end
-
-            local camera = WS.CurrentCamera
-            if not camera then return end
-
-            local diameter = bounded(cfg.HitboxSize, 6, 1, 20)
-            local radius = diameter * 0.5
-            local width = bounded(cfg.HitboxLineWidth, 0.015, 0.005, 0.08)
-            local opacity = bounded(cfg.HitboxTransparency, 0.15, 0, 1)
-            local fillTransparency =
-                bounded(cfg.HitboxFillTransparency, 1, 0, 1)
-
-            local color = Color3.fromRGB(
-                bounded(cfg.HitboxR, 0, 0, 255),
-                bounded(cfg.HitboxG, 255, 0, 255),
-                bounded(cfg.HitboxB, 255, 0, 255)
-            )
-            local beamColor = ColorSequence.new(color)
-            local beamTransparency = NumberSequence.new(opacity)
-
-            for _, data in pairs(tracked) do
-                local root = data.root
-
-                if root:IsDescendantOf(WS) then
-                    local rootCFrame = root.CFrame
-                    data.box.CFrame = CFrame.new(rootCFrame.Position)
-
-                    -- Окружность через центр мяча, лицом к камере.
-                    -- Координаты Attachment локальные относительно мяча.
-                    local normal = rootCFrame:VectorToObjectSpace(
-                        camera.CFrame.Position - rootCFrame.Position
-                    )
-
-                    local show = normal.Magnitude > radius + 0.001
-
-                    if show then
-                        normal = normal.Unit
-
-                        local reference = math.abs(normal.Y) < 0.95
-                            and Vector3.yAxis
-                            or Vector3.xAxis
-
-                        local axisX = normal:Cross(reference).Unit
-                        local axisY = normal:Cross(axisX).Unit
-
-                        for index, point in ipairs(data.points) do
-                            local angle =
-                                (index - 1) * math.pi * 2 / SEGMENTS
-
-                            point.Position = radius * (
-                                axisX * math.cos(angle)
-                                + axisY * math.sin(angle)
-                            )
-                        end
-                    end
-
-                    for _, beam in ipairs(data.beams) do
-                        beam.Width0 = width
-                        beam.Width1 = width
-                        beam.Color = beamColor
-                        beam.Transparency = beamTransparency
-                        beam.Enabled = show
-                    end
-
-                    data.fill.Radius = radius
-                    data.fill.Color3 = color
-                    data.fill.Transparency = fillTransparency
-                    data.fill.Visible = fillTransparency < 1
-                end
-            end
-        end
-    )
+        local interval = cfg.HitboxRainbowOn == 1 and 0.05 or 0.2
+        if elapsed < interval then return end
+        elapsed = 0
+        update()
+    end)
 
     local previousCleanup = extras.cleanup
 
     function extras.cleanup()
         if not stopped then
             stopped = true
-            RunService:UnbindFromRenderStep(RENDER_NAME)
-            simulationConnection:Disconnect()
+            heartbeatConnection:Disconnect()
             removedConnection:Disconnect()
-
             clear()
-            folder:Destroy()
 
             if extras.owns == ownsWrapper then
                 extras.owns = previousOwns
@@ -2340,27 +2500,104 @@ do
 
         previousCleanup()
     end
+
+    update()
 end
 
+---------------------------------------------------------------- ОСНОВНАЯ ОЧИСТКА И КНОПКА KILL SCRIPT
+local cleanupStarted = false
 
----------------------------------------------------------------- очистка
 local function cleanup()
+    if cleanupStarted then return end
+    cleanupStarted = true
     alive = false
-    pcall(function() RunService:UnbindFromRenderStep("NyxJoystick") end)
-    extras.cleanup()
-    pcall(function() rConn:Disconnect() end)
-    for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-    for f in pairs(hidden) do
-        if f.Parent then f.Visible = true end
+
+    local function safely(label, fn)
+        local ok, err = pcall(fn)
+        if not ok then
+            warn("[Nyx cleanup / " .. label .. "] " .. tostring(err))
+        end
     end
-    pcall(function() linePart:Destroy() end)
-    pcall(function() circleMarker:Destroy() end)
-    pcall(OPTAPI.undoAll)
-    gui:Destroy()
+
+    safely("основной RenderStep", function()
+        RunService:UnbindFromRenderStep("NyxJoystick")
+    end)
+
+    safely("старый RenderStep контуров", function()
+        RunService:UnbindFromRenderStep("NyxHitboxContour3D")
+    end)
+
+    safely("дополнительные модули и заливка", function()
+        extras.cleanup()
+    end)
+
+    safely("предикт", function()
+        if rConn then
+            rConn:Disconnect()
+        end
+    end)
+
+    for _, connection in ipairs(conns) do
+        safely("отключение события", function()
+            connection:Disconnect()
+        end)
+    end
+    table.clear(conns)
+
+    safely("сброс джойстика 1", function()
+        stick1.reset()
+    end)
+
+    safely("сброс джойстика 2", function()
+        stick2.reset()
+    end)
+
+    safely("сброс кнопок", function()
+        clearButtons()
+    end)
+
+    for frame in pairs(hidden) do
+        safely("восстановление штатных кнопок", function()
+            if frame.Parent then
+                frame.Visible = true
+            end
+        end)
+    end
+    table.clear(hidden)
+
+    safely("линия предикта", function()
+        if linePart then
+            linePart:Destroy()
+        end
+    end)
+
+    safely("маркер предикта", function()
+        if circleMarker then
+            circleMarker:Destroy()
+        end
+    end)
+
+    safely("восстановление FPS", function()
+        OPTAPI.undoAll()
+    end)
+
+    safely("удаление интерфейса", function()
+        gui:Destroy()
+    end)
+
+    if getgenv then
+        local env = getgenv()
+        if env.__NyxJoystickCleanup == cleanup then
+            env.__NyxJoystickCleanup = nil
+        end
+    end
 end
 
-onTap(killBtn, cleanup)
-if getgenv then getgenv().__NyxJoystickCleanup = cleanup end
+table.insert(conns, killBtn.Activated:Connect(cleanup))
+
+if getgenv then
+    getgenv().__NyxJoystickCleanup = cleanup
+end
 
 ---------------------------------------------------------------- FPS + РУЧНАЯ СБОРКА LUA-ПАМЯТИ
 do
@@ -2516,4 +2753,230 @@ do
 
     -- Независимо от cfg.OptOn.
     OPTAPI.refresh()
+end
+---------------------------------------------------------------- ОФОРМЛЕНИЕ МИРА
+do
+    local Lighting = game:GetService("Lighting")
+    local stopped = false
+    local shadowActive = false
+    local skyActive = false
+    local oldGlobalShadows
+
+    local shadowSaved = setmetatable({}, { __mode = "k" })
+    local atmosphereSaved = {}
+
+    local correction = Instance.new("ColorCorrectionEffect")
+    correction.Name = "NyxWorldCorrection"
+    correction.Enabled = false
+    correction.Parent = Lighting
+
+    local atmosphere = Instance.new("Atmosphere")
+    atmosphere.Name = "NyxGreyAtmosphere"
+    atmosphere.Color = Color3.fromRGB(155, 155, 155)
+    atmosphere.Decay = Color3.fromRGB(90, 90, 90)
+    atmosphere.Density = 0.4
+    atmosphere.Haze = 5
+    atmosphere.Glare = 0
+
+    local function applyShadow(object)
+        if not shadowActive or not object:IsA("BasePart") then
+            return
+        end
+
+        if shadowSaved[object] == nil then
+            shadowSaved[object] = object.CastShadow
+        end
+
+        if object.CastShadow then
+            object.CastShadow = false
+        end
+    end
+
+    local function setShadows(enabled)
+        if enabled == shadowActive then return end
+
+        if enabled then
+            oldGlobalShadows = Lighting.GlobalShadows
+            shadowActive = true
+            Lighting.GlobalShadows = false
+
+            -- Один проход только при включении.
+            -- Без повторного сканирования по таймеру.
+            task.spawn(function()
+                local objects = WS:GetDescendants()
+
+                for index, object in ipairs(objects) do
+                    if stopped or not shadowActive then return end
+                    applyShadow(object)
+
+                    if index % 200 == 0 then
+                        task.wait()
+                    end
+                end
+            end)
+        else
+            shadowActive = false
+
+            for object, original in pairs(shadowSaved) do
+                pcall(function()
+                    if object.Parent then
+                        object.CastShadow = original
+                    end
+                end)
+            end
+            table.clear(shadowSaved)
+
+            if oldGlobalShadows ~= nil then
+                Lighting.GlobalShadows = oldGlobalShadows
+            end
+        end
+    end
+
+    local function hideAtmosphere(object)
+        if object == atmosphere or not object:IsA("Atmosphere") then
+            return
+        end
+
+        atmosphereSaved[object] = object.Parent
+        object.Parent = nil
+    end
+
+    local function setGreySky(enabled)
+        if enabled == skyActive then return end
+        skyActive = enabled
+
+        if enabled then
+            for _, object in ipairs(Lighting:GetChildren()) do
+                hideAtmosphere(object)
+            end
+            atmosphere.Parent = Lighting
+        else
+            atmosphere.Parent = nil
+
+            for object, parent in pairs(atmosphereSaved) do
+                pcall(function()
+                    -- Не возвращаем объект, уже перемещённый другим кодом.
+                    if object.Parent == nil then
+                        object.Parent = parent
+                    end
+                end)
+            end
+            table.clear(atmosphereSaved)
+        end
+    end
+
+        local function refreshAppearance()
+        if stopped then return end
+
+        setShadows(cfg.NoShadowsOn == 1)
+        setGreySky(cfg.GreySkyOn == 1)
+
+        local function boundedNumber(value, fallback, minimum, maximum)
+            if type(value) ~= "number"
+                or value ~= value
+                or value == math.huge
+                or value == -math.huge then
+                return fallback
+            end
+
+            return math.clamp(value, minimum, maximum)
+        end
+
+        local saturation = boundedNumber(
+            cfg.WorldSaturation, 0, -1, 1
+        )
+        local grey = cfg.GreySkyOn == 1
+        local tintEnabled = cfg.WorldTintOn == 1
+
+        correction.Saturation = saturation
+        correction.Brightness = grey and -0.12 or 0
+        correction.Contrast = grey and 0.05 or 0
+
+        correction.TintColor = tintEnabled
+            and Color3.fromRGB(
+                boundedNumber(cfg.WorldTintR, 255, 0, 255),
+                boundedNumber(cfg.WorldTintG, 255, 0, 255),
+                boundedNumber(cfg.WorldTintB, 255, 0, 255)
+            )
+            or Color3.new(1, 1, 1)
+
+        correction.Enabled =
+            grey or saturation ~= 0 or tintEnabled
+    end
+
+
+    local descendantsConnection = WS.DescendantAdded:Connect(function(object)
+        if stopped then return end
+        applyShadow(object)
+    end)
+
+    local lightingConnection = Lighting.ChildAdded:Connect(function(object)
+        if not stopped and skyActive then
+            hideAtmosphere(object)
+        end
+    end)
+
+    -- Отслеживаем только 3 настройки, без покадрового обхода мира.
+        local appearanceKeys = {
+        "GreySkyOn",
+        "NoShadowsOn",
+        "WorldSaturation",
+        "WorldTintOn",
+        "WorldTintR",
+        "WorldTintG",
+        "WorldTintB",
+    }
+
+    local previousValues = {}
+    local elapsed = 0
+
+    local settingsConnection = RunService.Heartbeat:Connect(function(dt)
+        if stopped then return end
+
+        elapsed += dt
+        if elapsed < 0.2 then return end
+        elapsed = 0
+
+        local changed = false
+
+        for _, key in ipairs(appearanceKeys) do
+            if previousValues[key] ~= cfg[key] then
+                changed = true
+                break
+            end
+        end
+
+        if not changed then return end
+
+        refreshAppearance()
+
+        for _, key in ipairs(appearanceKeys) do
+            previousValues[key] = cfg[key]
+        end
+    end)
+
+
+    local previousCleanup = extras.cleanup
+
+    function extras.cleanup()
+        if not stopped then
+            stopped = true
+            settingsConnection:Disconnect()
+            descendantsConnection:Disconnect()
+            lightingConnection:Disconnect()
+
+            setShadows(false)
+            setGreySky(false)
+            correction:Destroy()
+            atmosphere:Destroy()
+        end
+
+        previousCleanup()
+    end
+
+    refreshAppearance()
+
+    for _, key in ipairs(appearanceKeys) do
+        previousValues[key] = cfg[key]
+    end
 end
