@@ -20,13 +20,21 @@ end
 -- подстраховка: чистим остатки прошлого запуска, даже если cleanup не сработал
 pcall(function() RunService:UnbindFromRenderStep("NyxJoystick") end)
 do
-    local roots = { game:GetService("CoreGui"), lp:FindFirstChildOfClass("PlayerGui") }
+        local roots = {
+        game:GetService("CoreGui"),
+        lp:WaitForChild("PlayerGui"),
+    }
+
     if gethui then table.insert(roots, gethui()) end
     local cam = WS.CurrentCamera
     if cam then table.insert(roots, cam) end
     for _, root in ipairs(roots) do
         for _, ch in ipairs(root:GetChildren()) do
-            if ch.Name == "NyxJoystick" or ch.Name == "BPPredictLine" or ch.Name == "BPPredictMarker" then
+                        if ch.Name == "NyxJoystick"
+                or ch.Name == "NyxHitboxContours"
+                or ch.Name == "BPPredictLine"
+                or ch.Name == "BPPredictMarker" then
+
                 pcall(function() ch:Destroy() end)
             end
         end
@@ -92,6 +100,9 @@ end
 local function K(id, s) return "B_" .. id .. "_" .. s end
 
 local DEFAULT = {
+    DirectionalJumpOn = 0,
+    PlayerLinesOn = 0,
+    PlayerLinesDistance = 50,
     -- стик 1
     On = 1,
     Size = 170, X = 0.14, Y = 0.72,
@@ -124,6 +135,8 @@ local DEFAULT = {
     -- хитбоксы
     HitboxOn = 0,
     HitboxSize = 6,
+    HitboxLineWidth = 0.015,
+    HitboxFillTransparency = 1,
     HitboxTransparency = 0.15,
     HitboxR = 0,
     HitboxG = 255,
@@ -985,7 +998,12 @@ local refreshers = {}
 local togList = {}
 local refreshToggles
 -- Как в Meitnerium Mini: параметры действуют до перезапуска.
-local extras = { jump = false, lines = false, distance = 50 }
+local extras = {
+    jump = cfg.DirectionalJumpOn == 1,
+    lines = cfg.PlayerLinesOn == 1,
+    distance = math.clamp(cfg.PlayerLinesDistance, 0, 100),
+}
+
 local OPTAPI = {
     refresh = function() end,
     fps = function() end,
@@ -1150,7 +1168,6 @@ end
 makeTab(1, "Джостики", "joy")
 makeTab(2, "Кнопки", "btn")
 makeTab(3, "Полезное", "ray")
-makeTab(4, "Опт.", "opt")
 
 local pages = {}
 
@@ -1463,14 +1480,27 @@ do
     local P = newPage()
     pages.ray = P
 
-    local function featureToggle(title, help, key, set)
+        local function featureToggle(title, help, key, set)
+        local configKeys = {
+            jump = "DirectionalJumpOn",
+            lines = "PlayerLinesOn",
+        }
+
         local button
         button = P.switch(title, help, function()
             extras[set](not extras[key])
             menuStyle.setSwitch(button, extras[key])
+
+            local configKey = configKeys[key]
+            if configKey then
+                cfg[configKey] = extras[key] and 1 or 0
+                saveCfg()
+            end
         end)
+
         menuStyle.setSwitch(button, extras[key])
     end
+
 
     featureToggle("Directional Jump",
         "При запросе прыжка через 0,03 с разворачивает персонажа по горизонтальному направлению камеры. При выключении возвращает автоповорот.",
@@ -1498,8 +1528,11 @@ do
         button.Font = Enum.Font.GothamBold
         button.ZIndex = 12
         onTap(button, function()
-            extras.distance = math.clamp(extras.distance + step, 0, 100)
+                        extras.distance = math.clamp(extras.distance + step, 0, 100)
+            cfg.PlayerLinesDistance = extras.distance
             distanceValue.Text = tostring(extras.distance)
+            saveCfg()
+
         end)
     end
     distanceButton("−", -108, -10)
@@ -1526,6 +1559,25 @@ do
         function() return cfg.HitboxTransparency end,
         function(v)
             cfg.HitboxTransparency = math.floor(v * 100 + 0.5) / 100
+        end,
+        f2)
+        
+        P.slider("Толщина контура",
+        "Толщина 3D-линии в studs. На расстоянии выглядит тоньше.",
+        0.005, 0.08,
+        function() return cfg.HitboxLineWidth end,
+        function(v)
+            cfg.HitboxLineWidth = math.floor(v * 1000 + 0.5) / 1000
+        end,
+        function(v) return string.format("%.3f", v) end)
+
+    P.slider("Прозрачность заливки",
+        "1 — заливки нет; 0 — непрозрачная сфера.",
+        0, 1,
+        function() return cfg.HitboxFillTransparency end,
+        function(v)
+            cfg.HitboxFillTransparency =
+                math.floor(v * 100 + 0.5) / 100
         end,
         f2)
 
@@ -1584,109 +1636,50 @@ do
         0, 255,
         function() return cfg.ColorB end,
         function(v) cfg.ColorB = math.floor(v + 0.5) end, int)
+        
+        P.header("FPS и память")
 
-    P.finish()
-end
-
----------------- страница «Оптимизация»
-do
-    local P = newPage()
-    pages.opt = P
-    local function R() OPTAPI.refresh() end
-
-    P.toggle("Оптимизация (всё)",
-        "Главный выключатель. Выключишь, и всё ниже вернётся как было. Отдельные пункты ниже можно включать и выключать по одному.",
-        "OptOn", R)
-
-    P.header("Свет и графика")
-
-    P.toggle("Убрать тени",
-        "Отключает тени у объектов и глобальные тени. Выключи этот пункт, если хочешь вернуть тени.",
-        "OptShadows", R)
-
-    P.toggle("Убрать туман и атмосферу",
-        "Убирает туман и атмосферную дымку. Меньше нагрузка на видеочип.",
-        "OptAtmos", R)
-
-    P.toggle("Убрать пост-эффекты",
-        "Bloom, размытие, цветокоррекция, лучи солнца, глубина резкости.",
-        "OptPost", R)
-
-    P.toggle("Убрать отражения",
-        "Обнуляет блеск и отражения на объектах.",
-        "OptReflect", R)
-
-    P.toggle("Упростить воду",
-        "Убирает волны и отражения воды, если вода есть на карте.",
-        "OptWater", R)
-
-    P.toggle("Качество: минимум",
-        "Ставит минимальный уровень графики Roblox. Выключишь, и вернётся прежний уровень.",
-        "OptQuality", R)
-
-    P.header("Эффекты и текстуры")
-
-    P.toggle("Убрать частицы и следы",
-        "Выключает частицы, следы, дым, огонь, искры и лучи. Меньше нагрузка в розыгрышах.",
-        "OptEffects", R)
-
-    P.toggle("Скрыть декали и текстуры",
-        "Прячет декали и PBR-текстуры. Сильно снижает память. Если пропадёт нужная разметка, выключи, всё вернётся.",
-        "OptDecals", R)
-
-    P.toggle("Удалять насовсем",
-        "Вместо скрытия декали удаляются. Экономит больше памяти, но вернуть их можно только перезаходом в игру.",
-        "OptPurge")
-
-    P.toggle("Серые меши",
-        "Убирает текстуры с мешей. Игра станет серой, зато заметно легче. По умолчанию выключено.",
-        "OptMeshTex", R)
-
-    P.toggle("Простые меши",
-        "Снижает детализацию мешей (меньше полигонов).",
-        "OptMeshFid", R)
-
-    P.header("Звук, FPS и память")
-
-    P.toggle("Заглушить звуки",
-        "Обнуляет громкость всех звуков в мире. По умолчанию выключено.",
-        "OptSounds", R)
-
-    P.toggle("Лимит FPS",
-        "Ограничивает частоту кадров. Ровные 60 обычно меньше греют телефон, чем скачущие 90-120. Выключишь, вернётся 60.",
-        "OptFpsOn", R)
-
-    P.slider("Значение лимита",
-        "Максимум кадров в секунду для лимита выше.",
-        30, 120,
-        function() return cfg.OptFps end,
-        function(v) cfg.OptFps = math.clamp(math.floor(v / 5 + 0.5) * 5, 30, 120); OPTAPI.fps() end,
-        function(v) return tostring(v) .. " FPS" end)
-
-    P.toggle("Чистка памяти",
-        "Каждые 30 секунд чистит память. Если память выше порога, заново проходит по миру и убирает новое.",
-        "OptGC")
-
-    P.slider("Порог памяти",
-        "Когда память игры выше этого значения, оптимизация заново проходит по всем объектам.",
-        800, 3000,
-        function() return cfg.OptMemLimit end,
-        function(v) cfg.OptMemLimit = math.clamp(math.floor(v / 100 + 0.5) * 100, 800, 3000) end,
-        function(v) return tostring(v) .. " МБ" end)
-
-    local memBtn
-    local function memText()
-        return string.format("Память: %d МБ (нажми: очистить)",
-            math.floor(game:GetService("Stats"):GetTotalMemoryUsageMb() + 0.5))
-    end
-    memBtn = P.action("Память",
-        "Показывает, сколько памяти занимает игра. Нажми, чтобы очистить память прямо сейчас и обновить число.",
+    P.toggle("Повышенный лимит FPS",
+        "Работает независимо от оптимизации. Требует поддержки setfpscap исполнителем. Высокий лимит увеличивает нагрев.",
+        "OptFpsOn",
         function()
-            OPTAPI.now()
-            memBtn.Text = memText()
-            task.delay(2, function() if memBtn.Parent then memBtn.Text = memText() end end)
+            OPTAPI.fps()
         end)
-    memBtn.Text = memText()
+
+    P.slider("Лимит FPS",
+        "Целевой предел кадров. Достижимый FPS зависит от телефона, температуры и игры.",
+        30, 240,
+        function() return cfg.OptFps end,
+        function(v)
+            cfg.OptFps = math.clamp(
+                math.floor(v / 5 + 0.5) * 5,
+                30,
+                240
+            )
+            OPTAPI.fps()
+        end,
+        function(v)
+            return tostring(v) .. " FPS"
+        end)
+
+    do
+        local memoryButton
+
+        memoryButton = P.action("Очистить Lua-память",
+            "Разовая попытка сборки недостижимых Lua-объектов. Не удаляет ресурсы игры. Может быть недоступна в исполнителе и вызвать краткую паузу.",
+            function()
+                local ok, message = OPTAPI.now()
+
+                memoryButton.Text = message
+                    or (ok and "Запрос выполнен" or "Недоступно")
+
+                task.delay(5, function()
+                    if memoryButton.Parent then
+                        memoryButton.Text = "Очистить Lua-память"
+                    end
+                end)
+            end)
+    end
 
     P.finish()
 end
@@ -1963,8 +1956,6 @@ do
                     jumpHumanoid = humanoid
                 end
             end)
-        elseif humanoid then
-            humanoid.AutoRotate = true
         end
     end))
 
@@ -2066,9 +2057,25 @@ end
 ---------------------------------------------------------------- ХИТБОКСЫ МЯЧА
 do
     local CS = game:GetService("CollectionService")
+    local SEGMENTS = 64
+    local RENDER_NAME = "NyxHitboxContour3D"
+
     local tracked = {}
     local owned = {}
     local stopped = false
+
+    local folder = Instance.new("Folder")
+    folder.Name = "NyxHitboxSpheres"
+
+    local previousOwns = extras.owns
+    local ownsWrapper = function(object)
+        return owned[object] == true
+            or object == folder
+            or object:IsDescendantOf(folder)
+            or previousOwns(object)
+    end
+    extras.owns = ownsWrapper
+    folder.Parent = WS
 
     local function bounded(value, fallback, minimum, maximum)
         if type(value) ~= "number"
@@ -2077,79 +2084,121 @@ do
             or value == -math.huge then
             return fallback
         end
-
         return math.clamp(value, minimum, maximum)
     end
 
-    local function findHitbox(ball)
-    if not ball:IsDescendantOf(WS) then
-        return nil
-    end
+    local function getRoot(ball)
+        if not ball:IsDescendantOf(WS) then return nil end
 
-    -- Изменяем только явно названный BoundingBox.
-    -- Видимый MeshPart и произвольный PrimaryPart не используем.
-    if ball:IsA("BasePart") then
-        if ball.Name == "BoundingBox" and not ball:IsA("MeshPart") then
+        if ball:IsA("BasePart") then
             return ball
+        elseif ball:IsA("Model") then
+            return ball.PrimaryPart
+                or ball:FindFirstChildWhichIsA("BasePart", true)
         end
+
         return nil
     end
 
-    if not ball:IsA("Model") then
-        return nil
-    end
-
-    local primary = ball.PrimaryPart
-    if primary
-        and primary.Name == "BoundingBox"
-        and primary:IsA("Part") then
-        return primary
-    end
-
-    for _, object in ipairs(ball:GetDescendants()) do
-        if object.Name == "BoundingBox" and object:IsA("Part") then
-            return object
-        end
-    end
-
-    return nil
-end
-
-
-    local function restore(ball)
+    local function removeBall(ball)
         local data = tracked[ball]
         if not data then return end
-
         tracked[ball] = nil
-        owned[data.outline] = nil
-        data.outline:Destroy()
 
-        -- Не перезаписываем размер, уже изменённый другим кодом.
-        if data.part.Parent
-            and data.part.Size == data.appliedSize then
-            data.part.Size = data.originalSize
+        for _, point in ipairs(data.points) do
+            owned[point] = nil
+            point:Destroy()
         end
+for _, beam in ipairs(data.beams) do
+            owned[beam] = nil
+        end
+        
+        data.container:Destroy()
     end
 
     local function clear()
         while true do
             local ball = next(tracked)
             if not ball then break end
-            restore(ball)
+            removeBall(ball)
         end
     end
 
-    -- Защищаем собственные контуры от оптимизатора этого скрипта.
-    local previousOwns = extras.owns
-    local ownsWrapper = function(object)
-        return owned[object] == true or previousOwns(object)
+    local function createBall(ball, root)
+        local container = Instance.new("Folder")
+        container.Name = "BallArea"
+        container.Parent = folder
+
+        -- Сохраняем механизм отдельной query-сферы.
+        -- Размеры и видимость настоящего мяча не меняем.
+        local box = Instance.new("Part")
+        box.Name = "NyxExpandedBallSphere"
+        box.Shape = Enum.PartType.Ball
+        box.Size = Vector3.new(1, 1, 1)
+        box.CFrame = CFrame.new(root.Position)
+        box.Anchored = true
+        box.CanCollide = false
+        box.CanTouch = false
+        box.CanQuery = false
+        box.CastShadow = false
+        box.Transparency = 1
+        box.Parent = container
+
+        local points = {}
+        local beams = {}
+
+        for index = 1, SEGMENTS do
+            local point = Instance.new("Attachment")
+            point.Name = "NyxContourPoint"
+            owned[point] = true
+
+            -- Привязка к оригинальному мячу, не к догоняющей сфере.
+            point.Parent = root
+            points[index] = point
+        end
+
+        for index = 1, SEGMENTS do
+            local beam = Instance.new("Beam")
+            beam.Name = "NyxContourSegment"
+            beam.Attachment0 = points[index]
+            beam.Attachment1 = points[index % SEGMENTS + 1]
+            beam.Width0 = 0.015
+            beam.Width1 = 0.015
+            beam.FaceCamera = true
+            beam.Segments = 1
+            beam.LightEmission = 0
+            beam.LightInfluence = 0
+                        beam.Enabled = false
+            owned[beam] = true
+            beam.Parent = container
+
+            beams[index] = beam
+        end
+
+        local fill = Instance.new("SphereHandleAdornment")
+        fill.Name = "NyxAreaFill"
+        fill.Adornee = root
+        fill.CFrame = CFrame.identity
+        fill.AlwaysOnTop = false
+        fill.ZIndex = -1
+        fill.Transparency = 1
+        fill.Visible = false
+        fill.Parent = container
+
+        local data = {
+            root = root,
+            container = container,
+            box = box,
+            points = points,
+            beams = beams,
+            fill = fill,
+        }
+
+        tracked[ball] = data
+        return data
     end
-    extras.owns = ownsWrapper
 
-    local removedConnection =
-        CS:GetInstanceRemovedSignal("Ball"):Connect(restore)
-
-    local updateConnection = RunService.PreSimulation:Connect(function()
+    local function syncBalls()
         if stopped then return end
 
         if not alive or cfg.HitboxOn ~= 1 then
@@ -2157,72 +2206,126 @@ end
             return
         end
 
-        local size = bounded(cfg.HitboxSize, 6, 1, 20)
-        local desiredSize = Vector3.new(size, size, size)
-        local transparency = bounded(
-            cfg.HitboxTransparency, 0.15, 0, 1
-        )
-        local color = Color3.fromRGB(
-            bounded(cfg.HitboxR, 0, 0, 255),
-            bounded(cfg.HitboxG, 255, 0, 255),
-            bounded(cfg.HitboxB, 255, 0, 255)
-        )
-
         for ball, data in pairs(tracked) do
             if not CS:HasTag(ball, "Ball")
-                or findHitbox(ball) ~= data.part
-                or data.outline.Parent ~= gui then
-                restore(ball)
+                or getRoot(ball) ~= data.root
+                or data.container.Parent ~= folder then
+                removeBall(ball)
             end
         end
+
+        local diameter = bounded(cfg.HitboxSize, 6, 1, 20)
+        local size = Vector3.new(diameter, diameter, diameter)
 
         for _, ball in ipairs(CS:GetTagged("Ball")) do
-            local part = findHitbox(ball)
-
-            if part then
-                local data = tracked[ball]
-
-                if not data then
-                    local outline = Instance.new("Highlight")
-                    outline.Name = "NyxHitboxOutline"
-                    outline.Adornee = part
-                    outline.FillTransparency = 1
-                    outline.OutlineTransparency = transparency
-                    outline.OutlineColor = color
-                    outline.DepthMode = Enum.HighlightDepthMode.Occluded
-
-                    data = {
-                        part = part,
-                        originalSize = part.Size,
-                        appliedSize = part.Size,
-                        outline = outline,
-                    }
-
-                    tracked[ball] = data
-                    owned[outline] = true
-                    outline.Parent = gui
-                end
-
-                if part.Size ~= desiredSize then
-                    part.Size = desiredSize
-                end
-
-                data.appliedSize = desiredSize
-                data.outline.FillTransparency = 1
-                data.outline.OutlineTransparency = transparency
-                data.outline.OutlineColor = color
+            local root = getRoot(ball)
+            if root then
+                local data = tracked[ball] or createBall(ball, root)
+                data.box.Size = size
+                data.box.CFrame = CFrame.new(root.Position)
             end
         end
-    end)
+    end
+
+    local removedConnection =
+        CS:GetInstanceRemovedSignal("Ball"):Connect(removeBall)
+
+    local simulationConnection =
+        RunService.PreSimulation:Connect(syncBalls)
+
+    RunService:BindToRenderStep(
+        RENDER_NAME,
+        Enum.RenderPriority.Last.Value + 1,
+        function()
+            if stopped or not alive then return end
+
+            if cfg.HitboxOn ~= 1 then
+                clear()
+                return
+            end
+
+            local camera = WS.CurrentCamera
+            if not camera then return end
+
+            local diameter = bounded(cfg.HitboxSize, 6, 1, 20)
+            local radius = diameter * 0.5
+            local width = bounded(cfg.HitboxLineWidth, 0.015, 0.005, 0.08)
+            local opacity = bounded(cfg.HitboxTransparency, 0.15, 0, 1)
+            local fillTransparency =
+                bounded(cfg.HitboxFillTransparency, 1, 0, 1)
+
+            local color = Color3.fromRGB(
+                bounded(cfg.HitboxR, 0, 0, 255),
+                bounded(cfg.HitboxG, 255, 0, 255),
+                bounded(cfg.HitboxB, 255, 0, 255)
+            )
+            local beamColor = ColorSequence.new(color)
+            local beamTransparency = NumberSequence.new(opacity)
+
+            for _, data in pairs(tracked) do
+                local root = data.root
+
+                if root:IsDescendantOf(WS) then
+                    local rootCFrame = root.CFrame
+                    data.box.CFrame = CFrame.new(rootCFrame.Position)
+
+                    -- Окружность через центр мяча, лицом к камере.
+                    -- Координаты Attachment локальные относительно мяча.
+                    local normal = rootCFrame:VectorToObjectSpace(
+                        camera.CFrame.Position - rootCFrame.Position
+                    )
+
+                    local show = normal.Magnitude > radius + 0.001
+
+                    if show then
+                        normal = normal.Unit
+
+                        local reference = math.abs(normal.Y) < 0.95
+                            and Vector3.yAxis
+                            or Vector3.xAxis
+
+                        local axisX = normal:Cross(reference).Unit
+                        local axisY = normal:Cross(axisX).Unit
+
+                        for index, point in ipairs(data.points) do
+                            local angle =
+                                (index - 1) * math.pi * 2 / SEGMENTS
+
+                            point.Position = radius * (
+                                axisX * math.cos(angle)
+                                + axisY * math.sin(angle)
+                            )
+                        end
+                    end
+
+                    for _, beam in ipairs(data.beams) do
+                        beam.Width0 = width
+                        beam.Width1 = width
+                        beam.Color = beamColor
+                        beam.Transparency = beamTransparency
+                        beam.Enabled = show
+                    end
+
+                    data.fill.Radius = radius
+                    data.fill.Color3 = color
+                    data.fill.Transparency = fillTransparency
+                    data.fill.Visible = fillTransparency < 1
+                end
+            end
+        end
+    )
 
     local previousCleanup = extras.cleanup
 
     function extras.cleanup()
         if not stopped then
             stopped = true
-            updateConnection:Disconnect()
+            RunService:UnbindFromRenderStep(RENDER_NAME)
+            simulationConnection:Disconnect()
             removedConnection:Disconnect()
+
             clear()
+            folder:Destroy()
 
             if extras.owns == ownsWrapper then
                 extras.owns = previousOwns
@@ -2232,6 +2335,7 @@ end
         previousCleanup()
     end
 end
+
 
 ---------------------------------------------------------------- очистка
 local function cleanup()
@@ -2252,293 +2356,158 @@ end
 onTap(killBtn, cleanup)
 if getgenv then getgenv().__NyxJoystickCleanup = cleanup end
 
----------------------------------------------------------------- ОПТИМИЗАЦИЯ (движок)
--- Каждый пункт независим: включается и выключается отдельно, выключение возвращает исходные значения.
+---------------------------------------------------------------- FPS + РУЧНАЯ СБОРКА LUA-ПАМЯТИ
 do
-    local Lighting = game:GetService("Lighting")
-    local Stats = game:GetService("Stats")
+    local stopped = false
+    local fpsApplied = false
+    local previousCap
+    local lastAppliedCap
+    local lastCollection = -math.huge
+    local collectionRunning = false
 
-    local E = {} -- исходные значения окружения
+    -- Считываем исходный лимит, только если исполнитель
+    -- действительно предоставляет соответствующую функцию.
+    if type(getfpscap) == "function" then
+        local ok, value = pcall(getfpscap)
 
-    local function weak() return setmetatable({}, { __mode = "k" }) end
-
-    local function inChar(o)
-        local m = o:FindFirstAncestorOfClass("Model")
-        return m ~= nil and m:FindFirstChildOfClass("Humanoid") ~= nil
-    end
-
-    local function skip(o)
-        if extras.owns(o) then return true end
-        if o == linePart or o == circleMarker then return true end
-        if o:IsDescendantOf(gui) then return true end
-        local pg = lp:FindFirstChildOfClass("PlayerGui")
-        if pg and o:IsDescendantOf(pg) then return true end
-        return false
-    end
-
-    local FEATS = {}
-    local function feat(key, def)
-        def.key = key
-        def.saved = def.strong and {} or weak()
-        def.applied = false
-        table.insert(FEATS, def)
-        return def
-    end
-
-    local function restoreProp(s, prop)
-        for o, v in pairs(s) do
-            pcall(function() o[prop] = v end)
-        end
-        table.clear(s)
-    end
-
-    feat("OptShadows", {
-        env = function()
-            if E.shadows == nil then E.shadows = Lighting.GlobalShadows end
-            Lighting.GlobalShadows = false
-        end,
-        obj = function(o, s)
-            if o:IsA("BasePart") and o.CastShadow then
-                s[o] = true
-                o.CastShadow = false
-            end
-        end,
-        undo = function(s)
-            for o in pairs(s) do pcall(function() o.CastShadow = true end) end
-            table.clear(s)
-            if E.shadows ~= nil then Lighting.GlobalShadows = E.shadows end
-        end,
-    })
-
-    feat("OptAtmos", {
-        env = function()
-            if E.fogEnd == nil then E.fogEnd = Lighting.FogEnd end
-            Lighting.FogEnd = 9e9
-        end,
-        obj = function(o, s)
-            if o:IsA("Atmosphere") and o.Density > 0 then
-                s[o] = o.Density
-                o.Density = 0
-            end
-        end,
-        undo = function(s)
-            restoreProp(s, "Density")
-            if E.fogEnd ~= nil then Lighting.FogEnd = E.fogEnd end
-        end,
-    })
-
-    feat("OptPost", {
-        obj = function(o, s)
-            if o:IsA("PostEffect") and o.Enabled then
-                s[o] = true
-                o.Enabled = false
-            end
-        end,
-        undo = function(s)
-            for o in pairs(s) do pcall(function() o.Enabled = true end) end
-            table.clear(s)
-        end,
-    })
-
-    feat("OptReflect", {
-        obj = function(o, s)
-            if o:IsA("BasePart") and o.Reflectance > 0 then
-                s[o] = o.Reflectance
-                o.Reflectance = 0
-            end
-        end,
-        undo = function(s) restoreProp(s, "Reflectance") end,
-    })
-
-    feat("OptWater", {
-        env = function()
-            local t = WS:FindFirstChildOfClass("Terrain")
-            if not t then return end
-            if E.water == nil then
-                E.water = { t.WaterWaveSize, t.WaterWaveSpeed, t.WaterReflectance, t.WaterTransparency }
-            end
-            t.WaterWaveSize, t.WaterWaveSpeed = 0, 0
-            t.WaterReflectance, t.WaterTransparency = 0, 0
-        end,
-        undo = function()
-            local t = WS:FindFirstChildOfClass("Terrain")
-            if t and E.water then
-                t.WaterWaveSize, t.WaterWaveSpeed = E.water[1], E.water[2]
-                t.WaterReflectance, t.WaterTransparency = E.water[3], E.water[4]
-            end
-        end,
-    })
-
-    feat("OptQuality", {
-        env = function()
-            pcall(function()
-                local r = settings().Rendering
-                if E.quality == nil then E.quality = r.QualityLevel end
-                r.QualityLevel = Enum.QualityLevel.Level01
-            end)
-        end,
-        undo = function()
-            pcall(function()
-                if E.quality ~= nil then settings().Rendering.QualityLevel = E.quality end
-            end)
-        end,
-    })
-
-    local EFX = { ParticleEmitter = true, Trail = true, Smoke = true, Fire = true, Sparkles = true, Beam = true }
-    feat("OptEffects", {
-        obj = function(o, s)
-            if EFX[o.ClassName] and o.Enabled then
-                s[o] = true
-                o.Enabled = false
-            end
-        end,
-        undo = function(s)
-            for o in pairs(s) do pcall(function() o.Enabled = true end) end
-            table.clear(s)
-        end,
-    })
-
-    -- strong = true: скрытые декали держим в таблице, чтобы их можно было вернуть
-    feat("OptDecals", {
-        strong = true,
-        obj = function(o, s)
-            if (o:IsA("Decal") or o:IsA("SurfaceAppearance")) and o.Parent and not inChar(o) then
-                if cfg.OptPurge == 1 then
-                    o:Destroy()
-                else
-                    s[o] = o.Parent
-                    o.Parent = nil
-                end
-            end
-        end,
-        undo = function(s)
-            for o, p in pairs(s) do
-                pcall(function() if p.Parent then o.Parent = p end end)
-            end
-            table.clear(s)
-        end,
-    })
-
-    feat("OptMeshTex", {
-        obj = function(o, s)
-            if o:IsA("MeshPart") and o.TextureID ~= "" and not inChar(o) then
-                s[o] = o.TextureID
-                o.TextureID = ""
-            end
-        end,
-        undo = function(s) restoreProp(s, "TextureID") end,
-    })
-
-    feat("OptMeshFid", {
-        env = function()
-            pcall(function()
-                local r = settings().Rendering
-                if E.meshDet == nil then E.meshDet = r.MeshPartDetailLevel end
-                r.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level04
-            end)
-        end,
-        obj = function(o, s)
-            if o:IsA("MeshPart") and o.RenderFidelity ~= Enum.RenderFidelity.Performance and not inChar(o) then
-                s[o] = o.RenderFidelity
-                o.RenderFidelity = Enum.RenderFidelity.Performance
-            end
-        end,
-        undo = function(s)
-            restoreProp(s, "RenderFidelity")
-            pcall(function()
-                if E.meshDet ~= nil then settings().Rendering.MeshPartDetailLevel = E.meshDet end
-            end)
-        end,
-    })
-
-    feat("OptSounds", {
-        obj = function(o, s)
-            if o:IsA("Sound") and o.Volume > 0 then
-                s[o] = o.Volume
-                o.Volume = 0
-            end
-        end,
-        undo = function(s) restoreProp(s, "Volume") end,
-    })
-
-    local fpsFeat = feat("OptFpsOn", {
-        env = function() pcall(function() setfpscap(cfg.OptFps) end) end,
-        undo = function() pcall(function() setfpscap(60) end) end,
-    })
-
-    ------------------------------------------------ проход по миру
-    local lastPass = 0
-
-    local function dispatch(o)
-        if skip(o) then return end
-        for _, f in ipairs(FEATS) do
-            if f.applied and f.obj then pcall(f.obj, o, f.saved) end
+        if ok
+            and type(value) == "number"
+            and value == value
+            and value >= 0
+            and value < math.huge then
+            previousCap = value
         end
     end
 
-    local function startPass()
-        lastPass = os.clock()
-        task.spawn(function()
-            local n = 0
-            for _, o in ipairs(game:GetDescendants()) do
-                if not alive then return end
-                dispatch(o)
-                n += 1
-                if n % 150 == 0 then task.wait() end
-            end
-        end)
-    end
-
-    local function refresh()
-        local needPass = false
-        for _, f in ipairs(FEATS) do
-            local want = cfg.OptOn == 1 and cfg[f.key] == 1
-            if want and not f.applied then
-                f.applied = true
-                if f.env then pcall(f.env) end
-                if f.obj then needPass = true end
-            elseif not want and f.applied then
-                f.applied = false
-                if f.undo then pcall(f.undo, f.saved) end
-            end
+    local function restoreFps()
+        if not fpsApplied then
+            return true
         end
-        if needPass then startPass() end
-    end
 
-    -- новые объекты, которые появляются во время игры
-    table.insert(conns, game.DescendantAdded:Connect(function(o)
-        if alive then task.defer(pcall, dispatch, o) end
-    end))
-
-    -- чистка памяти
-    task.spawn(function()
-        while alive do
-            task.wait(30)
-            if not alive then break end
-            if cfg.OptOn == 1 and cfg.OptGC == 1 then
-                pcall(function() collectgarbage("collect") end)
-                local mem = Stats:GetTotalMemoryUsageMb()
-                if mem > cfg.OptMemLimit and os.clock() - lastPass > 60 then startPass() end
-            end
+        if previousCap == nil then
+            return false,
+                "Исходный FPS-лимит неизвестен: getfpscap недоступен."
         end
-    end)
 
-    OPTAPI.refresh = refresh
-    OPTAPI.fps = function()
-        if fpsFeat.applied then pcall(function() setfpscap(cfg.OptFps) end) end
+        if type(setfpscap) ~= "function" then
+            return false, "setfpscap недоступен."
+        end
+
+        local ok, err = pcall(setfpscap, previousCap)
+
+        if ok then
+            fpsApplied = false
+            lastAppliedCap = nil
+            return true
+        end
+
+        return false, tostring(err)
     end
+
+    local function applyFps()
+        if stopped then
+            return false, "Модуль остановлен."
+        end
+
+        if cfg.OptFpsOn ~= 1 then
+            return restoreFps()
+        end
+
+        if type(setfpscap) ~= "function" then
+            return false,
+                "Исполнитель не предоставляет setfpscap."
+        end
+
+        local value = cfg.OptFps
+
+        if type(value) ~= "number"
+            or value ~= value
+            or value == math.huge
+            or value == -math.huge then
+            return false, "Некорректный лимит FPS."
+        end
+
+        value = math.clamp(math.floor(value + 0.5), 30, 240)
+
+        -- Не вызываем API повторно с тем же значением.
+        if fpsApplied and lastAppliedCap == value then
+            return true
+        end
+
+        local ok, err = pcall(setfpscap, value)
+
+        if ok then
+            fpsApplied = true
+            lastAppliedCap = value
+            return true
+        end
+
+        return false, tostring(err)
+    end
+
+    -- Старые вызовы refresh могут остаться, например после
+    -- сброса настроек. Теперь они только обновляют FPS.
+    OPTAPI.refresh = function()
+        local ok, message = applyFps()
+
+        if not ok then
+            warn("[Nyx FPS] " .. tostring(message))
+        end
+
+        return ok, message
+    end
+
+    OPTAPI.fps = OPTAPI.refresh
+
     OPTAPI.now = function()
-        pcall(function() collectgarbage("collect") end)
-        startPass()
+        if stopped then
+            return false, "Модуль остановлен"
+        end
+
+        if collectionRunning then
+            return false, "Чистка уже выполняется"
+        end
+
+        local now = os.clock()
+
+        if now - lastCollection < 60 then
+            return false, "Повторная чистка доступна через "
+                .. tostring(math.ceil(60 - (now - lastCollection)))
+                .. " с"
+        end
+
+        if type(collectgarbage) ~= "function" then
+            return false, "Сборка памяти недоступна"
+        end
+
+        collectionRunning = true
+        lastCollection = now
+
+        -- В Roblox/исполнителе команда collect может быть запрещена.
+        -- Не заменяем её уничтожением игровых объектов.
+        local ok, err = pcall(collectgarbage, "collect")
+
+        collectionRunning = false
+
+        if not ok then
+            warn("[Nyx Memory] " .. tostring(err))
+            return false, "Исполнитель запретил сборку памяти"
+        end
+
+        return true, "Запрос сборки Lua-памяти выполнен"
     end
+
     OPTAPI.undoAll = function()
-        for _, f in ipairs(FEATS) do
-            if f.applied then
-                f.applied = false
-                if f.undo then pcall(f.undo, f.saved) end
-            end
+        if stopped then return end
+        stopped = true
+
+        local ok, message = restoreFps()
+
+        if not ok then
+            warn("[Nyx FPS] " .. tostring(message))
         end
     end
 
-    refresh()
+    -- Независимо от cfg.OptOn.
+    OPTAPI.refresh()
 end
