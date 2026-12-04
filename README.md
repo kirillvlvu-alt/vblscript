@@ -2100,21 +2100,26 @@ do
         return nil
     end
 
-    local function removeBall(ball)
+        local function removeBall(ball)
         local data = tracked[ball]
         if not data then return end
+
         tracked[ball] = nil
+
+        -- Сначала удаляем линии, использующие Attachment.
+        for _, beam in ipairs(data.beams) do
+            owned[beam] = nil
+            beam:Destroy()
+        end
 
         for _, point in ipairs(data.points) do
             owned[point] = nil
             point:Destroy()
         end
-for _, beam in ipairs(data.beams) do
-            owned[beam] = nil
-        end
-        
+
         data.container:Destroy()
     end
+
 
     local function clear()
         while true do
@@ -2168,9 +2173,10 @@ for _, beam in ipairs(data.beams) do
             beam.Segments = 1
             beam.LightEmission = 0
             beam.LightInfluence = 0
-                        beam.Enabled = false
+            beam.Enabled = false
             owned[beam] = true
-            beam.Parent = container
+            beam.Parent = root
+
 
             beams[index] = beam
         end
