@@ -2082,31 +2082,39 @@ do
     end
 
     local function findHitbox(ball)
-        if not ball:IsDescendantOf(WS) then
-            return nil
-        end
-
-        if ball:IsA("BasePart") then
-            return ball
-        end
-
-        if not ball:IsA("Model") then
-            return nil
-        end
-
-        local box = ball:FindFirstChild("BoundingBox", true)
-        if box and box:IsA("BasePart") then
-            return box
-        end
-
-        local primary = ball.PrimaryPart
-        if primary and primary.CanQuery then
-            return primary
-        end
-
-        -- Случайные декоративные части не изменяем.
+    if not ball:IsDescendantOf(WS) then
         return nil
     end
+
+    -- Изменяем только явно названный BoundingBox.
+    -- Видимый MeshPart и произвольный PrimaryPart не используем.
+    if ball:IsA("BasePart") then
+        if ball.Name == "BoundingBox" and not ball:IsA("MeshPart") then
+            return ball
+        end
+        return nil
+    end
+
+    if not ball:IsA("Model") then
+        return nil
+    end
+
+    local primary = ball.PrimaryPart
+    if primary
+        and primary.Name == "BoundingBox"
+        and primary:IsA("Part") then
+        return primary
+    end
+
+    for _, object in ipairs(ball:GetDescendants()) do
+        if object.Name == "BoundingBox" and object:IsA("Part") then
+            return object
+        end
+    end
+
+    return nil
+end
+
 
     local function restore(ball)
         local data = tracked[ball]
