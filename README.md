@@ -44,7 +44,9 @@ end
 ---------------------------------------------------------------- данные
 
 local DEFAULT = {
+    LightTexturesOn = 0,
     DirectionalJumpOn = 0,
+    LightGraphicsOn = 0,
     PlayerLinesOn = 0,
     PlayerLinesDistance = 50,
     -- стик 1
@@ -1271,6 +1273,17 @@ end
 do
     local P = newPage()
     pages.opt = P
+    
+        P.header("Снижение нагрузки")
+
+    P.toggle("Лёгкая графика",
+        "Отключает частицы, декоративные следы, Bloom, размытие, глубину резкости и солнечные лучи. Не меняет FPS, сеть, физику и цветовой фильтр. При выключении восстанавливает сохранённые эффекты.",
+        "LightGraphicsOn")
+
+    P.toggle("Убрать обычные текстуры мешей",
+        "Работает вместе с лёгкой графикой. Убирает обычные текстуры окружения, не сжимая изображения. Персонажи, мячи, декали и PBR сохраняются.",
+        "LightTexturesOn")
+
 
     -- NyxDesyncIntegration
     do
@@ -2644,4 +2657,403 @@ do
     for _, key in ipairs(appearanceKeys) do
         previousValues[key] = cfg[key]
     end
+end
+
+---------------------------------------------------------------- ЛЁГКАЯ ГРАФИКА: БЕЗ ИЗМЕНЕНИЯ FPS
+do
+    local Lighting = game:GetService("Lighting")
+
+    local stopped = false
+    local active = false
+    local generation = 0
+    local elapsed = 0
+
+    -- Слабые ключи не удерживают удалённые игровые объекты.
+    local saved = setmetatable({}, { __mode = "k" })
+
+    local effectClasses = {
+        ParticleEmitter = true,
+        Trail = true,
+        Smoke = true,
+        Fire = true,
+        Sparkles = true,
+
+        BloomEffect = true,
+        BlurEffect = true,
+        DepthOfFieldEffect = true,
+        SunRaysEffect = true,
+    }
+
+    local function isOwned(object)
+        -- Beam намеренно не входит в effectClasses:
+        -- Player Lines не затрагиваются.
+        return extras.owns(object)
+    end
+
+
+    -- NyxLightTexturesPatch
+    local TextureCS = game:GetService("CollectionService")
+    local textureSaved = setmetatable({}, { __mode = "k" })
+
+    local function protectedTextureObject(object)
+        local current = object
+
+        while current and current ~= WS do
+            if TextureCS:HasTag(current, "Ball")
+                or current.Name:match("^CLIENT_BALL_") then
+                return true
+            end
+
+            if current:IsA("Model")
+                and current:FindFirstChildOfClass("Humanoid") then
+                return true
+            end
+
+            current = current.Parent
+        end
+
+        return false
+    end
+
+    local function applyTexture(object)
+        if cfg.LightTexturesOn ~= 1 then return end
+        if not object:IsDescendantOf(WS) then return end
+
+        local property
+
+        if object:IsA("MeshPart") then
+            if object:FindFirstChildOfClass("SurfaceAppearance") then
+                return
+            end
+            property = "TextureID"
+        elseif object:IsA("SpecialMesh") then
+            property = "TextureId"
+        else
+            return
+        end
+
+        if protectedTextureObject(object) then return end
+
+        local ok, err = pcall(function()
+            local original = object[property]
+            if original == "" then return end
+
+            if not textureSaved[object] then
+                textureSaved[object] = {
+                    property = property,
+                    original = original,
+                }
+            end
+
+            object[property] = ""
+        end)
+
+        if not ok then
+            warn("[Nyx Textures] " .. tostring(err))
+        end
+    end
+
+    local function restoreTextures()
+        for object, entry in pairs(textureSaved) do
+            pcall(function()
+                if object.Parent and object[entry.property] == "" then
+                    object[entry.property] = entry.original
+                end
+            end)
+        end
+
+        table.clear(textureSaved)
+    end
+
+    local function applyObject(object)
+        if stopped or not active then return end
+        if isOwned(object) then return end
+
+        applyTexture(object)
+
+        if not effectClasses[object.ClassName] then return end
+
+        if object.Enabled then
+            if saved[object] == nil then
+                saved[object] = true
+            end
+
+            object.Enabled = false
+        end
+    end
+
+    local function restore()
+        restoreTextures()
+        for object, original in pairs(saved) do
+            local ok, err = pcall(function()
+                -- Не перезаписываем эффект, уже включённый другим кодом.
+                if object.Parent and object.Enabled == false then
+                    object.Enabled = original
+                end
+            end)
+
+            if not ok then
+                warn("[Nyx LightGraphics] Восстановление: "
+                    .. tostring(err))
+            end
+        end
+
+        table.clear(saved)
+    end
+
+    local function setActive(enabled)
+        if enabled == active then return end
+
+        generation += 1
+        local currentGeneration = generation
+        active = enabled
+
+        if not enabled then
+            restore()
+            return
+        end
+
+        -- Один начальный проход при включении.
+        -- Не повторяется каждые несколько секунд.
+        task.spawn(function()
+            local function scan(root)
+                if stopped
+                    or not active
+                    or currentGeneration ~= generation then
+                    return false
+                end
+
+                local objects = root:GetDescendants()
+                local batchStarted = os.clock()
+
+                for index, object in ipairs(objects) do
+                    if stopped
+                        or not active
+                        or currentGeneration ~= generation then
+                        return false
+                    end
+
+                    applyObject(object)
+
+                    -- Обработка порциями: максимум 150 объектов
+                    -- либо около 2 мс работы до добровольной паузы.
+                    if index % 150 == 0
+                        or os.clock() - batchStarted >= 0.002 then
+                        task.wait()
+                        batchStarted = os.clock()
+                    end
+                end
+
+                return true
+            end
+
+            if scan(WS) then
+                scan(Lighting)
+            end
+        end)
+    end
+
+    -- Новые эффекты обрабатываем без отдельной задачи на каждый объект.
+    local worldConnection = WS.DescendantAdded:Connect(applyObject)
+    local lightingConnection =
+        Lighting.DescendantAdded:Connect(applyObject)
+
+    local lastTexturesOn = cfg.LightTexturesOn == 1
+
+    local settingsConnection = RunService.Heartbeat:Connect(function(dt)
+        if stopped then return end
+
+        elapsed += dt
+        if elapsed < 0.5 then return end
+        elapsed = 0
+
+        local texturesOn = cfg.LightTexturesOn == 1
+
+        if texturesOn ~= lastTexturesOn then
+            lastTexturesOn = texturesOn
+            setActive(false)
+        end
+
+        setActive(cfg.LightGraphicsOn == 1)
+    end)
+
+    local previousCleanup = extras.cleanup
+
+    function extras.cleanup()
+        if not stopped then
+            stopped = true
+            active = false
+            generation += 1
+
+            settingsConnection:Disconnect()
+            worldConnection:Disconnect()
+            lightingConnection:Disconnect()
+
+            restore()
+        end
+
+        previousCleanup()
+    end
+
+    setActive(cfg.LightGraphicsOn == 1)
+end
+
+
+
+---------------------------------------------------------------- MIRAI FX + ЛЁГКАЯ ГРАФИКА
+-- NyxMiraiLightGraphicsIntegration
+do
+    local playerGui = lp:WaitForChild("PlayerGui")
+    local tracked = {}
+    local active = false
+    local stopped = false
+    local elapsed = 0
+
+    -- Останавливаем отдельный тестовый модуль, если он ещё работает.
+    if getgenv then
+        local old = getgenv().NyxMiraiVisuals
+        if type(old) == "table"
+            and type(old.stop) == "function" then
+            pcall(old.stop)
+        end
+    end
+
+    local function isTarget(object)
+        local parent = object.Parent
+
+        return (
+            object:IsA("ImageLabel")
+            or object:IsA("ImageButton")
+        )
+            and (
+                object.Name == "Vignette"
+                or object.Name == "Lines"
+            )
+            and parent ~= nil
+            and parent.Name == "MiraiFX"
+            and parent.Parent == playerGui
+    end
+
+    local function release(object, restore)
+        local data = tracked[object]
+        if not data then return end
+
+        tracked[object] = nil
+        data.connection:Disconnect()
+
+        if restore and object.Parent then
+            object.Visible = data.originalVisible
+        end
+    end
+
+    local function clear()
+        while true do
+            local object = next(tracked)
+            if not object then break end
+            release(object, true)
+        end
+    end
+
+    local function track(object)
+        if stopped
+            or not active
+            or tracked[object]
+            or not isTarget(object) then
+            return
+        end
+
+        local data = {
+            originalVisible = object.Visible,
+        }
+        tracked[object] = data
+
+        data.connection =
+            object:GetPropertyChangedSignal("Visible"):Connect(function()
+                if stopped or not active then return end
+
+                if not isTarget(object) then
+                    release(object, true)
+                    return
+                end
+
+                if object.Visible then
+                    object.Visible = false
+                end
+            end)
+
+        object.Visible = false
+    end
+
+    local function scan()
+        -- Только два непосредственных дочерних слоя MiraiFX.
+        -- Не сканируем карту или весь PlayerGui каждый кадр.
+        for _, root in ipairs(playerGui:GetChildren()) do
+            if root.Name == "MiraiFX" then
+                for _, object in ipairs(root:GetChildren()) do
+                    track(object)
+                end
+            end
+        end
+    end
+
+    local function refresh()
+        if stopped then return end
+
+        local wanted = alive and cfg.LightGraphicsOn == 1
+
+        if wanted ~= active then
+            active = wanted
+
+            if not active then
+                clear()
+                return
+            end
+        end
+
+        if not active then return end
+
+        for object in pairs(tracked) do
+            if not isTarget(object) then
+                release(object, true)
+            end
+        end
+
+        -- Подхватывает также переименованные и переподчинённые слои.
+        scan()
+    end
+
+    local addedConnection = playerGui.DescendantAdded:Connect(track)
+
+    local removingConnection =
+        playerGui.DescendantRemoving:Connect(function(object)
+            release(object, true)
+        end)
+
+    local settingsConnection = RunService.Heartbeat:Connect(function(dt)
+        if stopped then return end
+
+        elapsed += dt
+        if elapsed < 0.5 then return end
+        elapsed = 0
+
+        refresh()
+    end)
+
+    local previousCleanup = extras.cleanup
+
+    function extras.cleanup()
+        if not stopped then
+            stopped = true
+            active = false
+
+            settingsConnection:Disconnect()
+            addedConnection:Disconnect()
+            removingConnection:Disconnect()
+            clear()
+        end
+
+        previousCleanup()
+    end
+
+    refresh()
 end
