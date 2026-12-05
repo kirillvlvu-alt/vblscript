@@ -3057,3 +3057,111 @@ do
 
     refresh()
 end
+---------------------------------------------------------------- СКРЫТИЕ MIRAI INFO В ЛЁГКОЙ ГРАФИКЕ
+do
+    local tracked = {}
+    local stopped = false
+    local elapsed = 0
+
+    local function release(object)
+        local data = tracked[object]
+        if not data then return end
+
+        tracked[object] = nil
+        data.connection:Disconnect()
+
+        pcall(function()
+            if object.Parent then
+                object.Enabled = data.originalEnabled
+            end
+        end)
+    end
+
+    local function clear()
+        while true do
+            local object = next(tracked)
+            if not object then break end
+            release(object)
+        end
+    end
+
+    local function track(object)
+        if tracked[object] then return end
+
+        local data = {
+            originalEnabled = object.Enabled,
+        }
+        tracked[object] = data
+
+        data.connection =
+            object:GetPropertyChangedSignal("Enabled"):Connect(function()
+                if stopped
+                    or not alive
+                    or cfg.LightGraphicsOn ~= 1 then
+                    return
+                end
+
+                if object.Enabled then
+                    object.Enabled = false
+                end
+            end)
+
+        object.Enabled = false
+    end
+
+    local function update()
+        if stopped then return end
+
+        if not alive or cfg.LightGraphicsOn ~= 1 then
+            clear()
+            return
+        end
+
+        local current = {}
+
+        -- Только персонажи игроков, без обхода всей карты.
+        for _, player in ipairs(Players:GetPlayers()) do
+            local character = player.Character
+
+            if character then
+                for _, object in ipairs(character:GetChildren()) do
+                    if object.Name == "MiraiInfo"
+                        and object:IsA("BillboardGui") then
+                        current[object] = true
+                        track(object)
+                    end
+                end
+            end
+        end
+
+        for object in pairs(tracked) do
+            if not current[object] then
+                release(object)
+            end
+        end
+    end
+
+    local connection = RunService.Heartbeat:Connect(function(dt)
+        if stopped then return end
+
+        elapsed += dt
+        if elapsed < 0.5 then return end
+        elapsed = 0
+
+        update()
+    end)
+
+    local previousCleanup = extras.cleanup
+
+    function extras.cleanup()
+        if not stopped then
+            stopped = true
+            connection:Disconnect()
+            clear()
+        end
+
+        previousCleanup()
+    end
+
+    update()
+end
