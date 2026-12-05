@@ -2085,6 +2085,7 @@ do
                 if not data then
                     local fill = Instance.new("SphereHandleAdornment")
                     fill.Name = "NyxAreaFill"
+                    fill.Archivable = false
                     fill.Adornee = root
                     fill.CFrame = CFrame.identity
                     fill.AlwaysOnTop = false
@@ -3164,4 +3165,167 @@ do
     end
 
     update()
+end
+---------------------------------------------------------------- СЛЕД МЯЧА MIRAI + ЛЁГКАЯ ГРАФИКА
+do
+    local tracked = {}
+    local stopped = false
+    local elapsed = 0
+
+    local function isAfterimage(object)
+        local effects = WS:FindFirstChild("Effects")
+        local prediction = effects
+            and effects:FindFirstChild("BallPrediction")
+
+        if not prediction then return false end
+
+        local current = object
+
+        while current and current ~= prediction do
+            if current.Name == "BallAfterimage"
+                and current.Parent == prediction then
+                return true
+            end
+
+            current = current.Parent
+        end
+
+        return false
+    end
+
+    local function release(object)
+        local data = tracked[object]
+        if not data then return end
+
+        tracked[object] = nil
+        data.connection:Disconnect()
+
+        pcall(function()
+            -- Не перезаписываем свойство, уже изменённое другим кодом.
+            if object.Parent
+                and object[data.property] == data.hiddenValue then
+                object[data.property] = data.original
+            end
+        end)
+    end
+
+    local function clear()
+        while true do
+            local object = next(tracked)
+            if not object then break end
+            release(object)
+        end
+    end
+
+    local function track(object)
+        if stopped
+            or not alive
+            or cfg.LightGraphicsOn ~= 1
+            or tracked[object]
+            or not isAfterimage(object) then
+            return
+        end
+
+        local property
+        local hiddenValue
+
+        if object:IsA("BasePart") then
+            property = "LocalTransparencyModifier"
+            hiddenValue = 1
+        elseif object:IsA("SphereHandleAdornment")
+            and object.Name == "NyxAreaFill" then
+            property = "Visible"
+            hiddenValue = false
+        else
+            return
+        end
+
+        local data = {
+            property = property,
+            hiddenValue = hiddenValue,
+            original = object[property],
+        }
+
+        tracked[object] = data
+
+        data.connection =
+            object:GetPropertyChangedSignal(property):Connect(function()
+                if stopped
+                    or not alive
+                    or cfg.LightGraphicsOn ~= 1 then
+                    return
+                end
+
+                if not isAfterimage(object) then
+                    release(object)
+                    return
+                end
+
+                if object[property] ~= hiddenValue then
+                    object[property] = hiddenValue
+                end
+            end)
+
+        object[property] = hiddenValue
+    end
+
+    local function scan()
+        if stopped then return end
+
+        if not alive or cfg.LightGraphicsOn ~= 1 then
+            clear()
+            return
+        end
+
+        for object in pairs(tracked) do
+            if not isAfterimage(object) then
+                release(object)
+            end
+        end
+
+        local effects = WS:FindFirstChild("Effects")
+        local prediction = effects
+            and effects:FindFirstChild("BallPrediction")
+
+        if not prediction then return end
+
+        -- Только подтверждённая папка эффекта, не вся карта.
+        for _, object in ipairs(prediction:GetDescendants()) do
+            track(object)
+        end
+    end
+
+    local addedConnection = WS.DescendantAdded:Connect(track)
+
+    local removingConnection = WS.DescendantRemoving:Connect(function(object)
+        if tracked[object] then
+            release(object)
+        end
+    end)
+
+    local settingsConnection = RunService.Heartbeat:Connect(function(dt)
+        if stopped then return end
+
+        elapsed += dt
+        if elapsed < 0.5 then return end
+        elapsed = 0
+
+        scan()
+    end)
+
+    local previousCleanup = extras.cleanup
+
+    function extras.cleanup()
+        if not stopped then
+            stopped = true
+            settingsConnection:Disconnect()
+            addedConnection:Disconnect()
+            removingConnection:Disconnect()
+            clear()
+        end
+
+        previousCleanup()
+    end
+
+    scan()
 end
