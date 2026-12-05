@@ -3329,3 +3329,125 @@ do
 
     scan()
 end
+
+---------------------------------------------------------------- LIGHTING.IDLE + ЛЁГКАЯ ГРАФИКА
+do
+    local Lighting = game:GetService("Lighting")
+    local tracked = {}
+    local stopped = false
+    local elapsed = 0
+
+    local function isTarget(object)
+        return object:IsA("ColorCorrectionEffect")
+            and object.Name == "Idle"
+            and object.Parent == Lighting
+    end
+
+    local function release(object)
+        local data = tracked[object]
+        if not data then return end
+
+        tracked[object] = nil
+        data.connection:Disconnect()
+
+        pcall(function()
+            if object.Parent and object.Enabled == false then
+                object.Enabled = data.originalEnabled
+            end
+        end)
+    end
+
+    local function clear()
+        while true do
+            local object = next(tracked)
+            if not object then break end
+            release(object)
+        end
+    end
+
+    local function track(object)
+        if stopped
+            or not alive
+            or cfg.LightGraphicsOn ~= 1
+            or tracked[object]
+            or not isTarget(object) then
+            return
+        end
+
+        local data = {
+            originalEnabled = object.Enabled,
+        }
+        tracked[object] = data
+
+        data.connection =
+            object:GetPropertyChangedSignal("Enabled"):Connect(function()
+                if stopped
+                    or not alive
+                    or cfg.LightGraphicsOn ~= 1 then
+                    return
+                end
+
+                if not isTarget(object) then
+                    release(object)
+                    return
+                end
+
+                if object.Enabled then
+                    object.Enabled = false
+                end
+            end)
+
+        object.Enabled = false
+    end
+
+    local function refresh()
+        if stopped then return end
+
+        if not alive or cfg.LightGraphicsOn ~= 1 then
+            clear()
+            return
+        end
+
+        for object in pairs(tracked) do
+            if not isTarget(object) then
+                release(object)
+            end
+        end
+
+        for _, object in ipairs(Lighting:GetChildren()) do
+            track(object)
+        end
+    end
+
+    local addedConnection = Lighting.ChildAdded:Connect(track)
+
+    local removedConnection = Lighting.ChildRemoved:Connect(function(object)
+        release(object)
+    end)
+
+    local settingsConnection = RunService.Heartbeat:Connect(function(dt)
+        if stopped then return end
+
+        elapsed += dt
+        if elapsed < 0.5 then return end
+        elapsed = 0
+
+        refresh()
+    end)
+
+    local previousCleanup = extras.cleanup
+
+    function extras.cleanup()
+        if not stopped then
+            stopped = true
+            settingsConnection:Disconnect()
+            addedConnection:Disconnect()
+            removedConnection:Disconnect()
+            clear()
+        end
+
+        previousCleanup()
+    end
+
+    refresh()
+end
