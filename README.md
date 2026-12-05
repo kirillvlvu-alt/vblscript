@@ -1271,6 +1271,259 @@ end
 do
     local P = newPage()
     pages.opt = P
+
+    -- NyxDesyncIntegration
+    do
+        local desyncFlags = {
+
+    ["S2PhysicsSenderRate"] = 1,
+    ["PhysicsSenderMaxBandwidthBps"] = 10,
+    ["ClientPacketMaxDelayMs"] = 0,
+    ["DFIntReplicatorPhysicsSendRate"] = 1,
+    ["DFIntReplicatorMaxSendBandwidthBps"] = 10,
+    ["DFIntPhysicsSenderMaxBandwidthBpsScaling"] = 1,
+    ["DFIntReplicatorMaxOutgoingPacketSize"] = 1,
+    ["DFIntPhysicsSendLatencyMs"] = 1000,
+    ["DFIntClientToServerUpdateRate"] = 1,
+    ["DFIntServerToClientUpdateRate"] = 1,
+    ["DFIntMaxReplicationLagMs"] = 10000,
+    ["DFFlagDisablePredictionMerge"] = true,
+    ["DFFlagForceFullHumanoidStateSend"] = true,
+    ["DFFlagEnableAdaptiveTimestepping"] = false,
+    ["DFFlagUseNewAnimationStreaming"] = false,
+    ["DFFlagDisablePhysicsInterpolation"] = true,
+    ["DFFlagDebugSimMissedSteps"] = true,
+    ["DFIntSimMaxMissedSteps"] = 0,
+    ["DFIntMinClientSimulationRadius"] = 2147000000,
+    ["DFIntMaxClientSimulationRadius"] = 2147000000,
+    ["DFIntAnimationMinFrameRate"] = 1,
+    ["DFIntAnimationMaxFrameRate"] = 1,
+    ["DFIntAnimationBlendTime"] = 0,
+    ["DFIntAnimationSkipThreshold"] = 0,
+    ["DFFlagDisableAnimationInterpolation"] = true,
+    ["DFFlagUseLegacyAnimationSystem"] = true,
+    ["DFIntAnimationLODDistance"] = 0,
+    ["DFIntRakNetResendTimeoutMs"] = 1,
+    ["DFFlagDisablePacketBundling"] = true,
+    ["DFIntNetworkSimulatePacketLossPercent"] = 90,
+    ["DFIntNetworkJitterMs"] = 500,
+    ["DFFlagEnableJitterAmplification"] = true,
+    ["DFFlagDisableNetworkCompression"] = true,
+    ["DFIntNetworkReplicationPriorityThreshold"] = 0,
+    ["DFFlagDisableReceiveOrdering"] = true,
+    ["DFIntMaxPhysicsStepsPerSecond"] = 1,
+    ["DFFlagDisableClientPhysicsPrediction"] = true,
+    ["DFIntClientPhysicsInterpolationDelayMs"] = 1000,
+    ["DFFlagSimPhysicsSenderUnthrottled"] = false,
+    ["DFIntAnimationFrameBlendWeight"] = 0,
+    ["DFFlagForceUpdateAllAnimations"] = true,
+    ["DFIntMaxAnimationInstances"] = 1,
+    ["WorldStepMax"] = 99999999,
+    ["WorldStepsOffsetAdjustRate"] = -20000,
+    ["MaxMissedWorldStepsRemembered"] = 0,
+    ["DebugDefaultTargetWorldStepsPerFrame"] = 0,
+    ["BandwidthManagerApplicationDefaultBps"] = 1024000,
+    ["BandwidthManagerDataSenderMaxWorkCatchupMs"] = 8,
+    ["MemCacheMaxCapacityMB"] = 256,
+    ["TaskSchedulerMaxTempArenaSizeBytes"] = 2147483647,
+    ["TaskSchedulerBackgroundCycleRateMs"] = 1,
+    ["ResetCacheOnLeaveGame"] = true,
+    ["ClientPacketExcessMicroseconds"] = 1000,
+    ["ClientPacketHealthyAllocationPercent"] = 20,
+    ["ClientPacketMaxFrameMicroseconds"] = 200,
+    ["ClientPacketMinMicroseconds"] = 1,
+    ["LargePacketQueueSizeCutoffMB"] = 1000,
+    ["MaxProcessPacketsJobScaling"] = 5000000,
+    ["MaxProcessPacketsStepsAccumulated"] = 5,
+    ["MaxProcessPacketsStepsPerCyclic"] = 5000,
+    ["MaxWaitTimeBeforeForcePacketProcessMS"] = 1,
+    ["NetworkStopProducingPacketsToProcessThresholdMs"] = 0,
+    ["SpecifyNetworkReplicatorScope"] = true,
+    ["SpecifyNetworkReplicatorScopeForItems"] = true,
+    ["RakNetEnablePoll"] = true,
+    ["SampleAndRefreshRakPing"] = true,
+    ["RakNetLoopMs"] = 1,
+    ["RakNetMinAckGrowthPercent"] = 0,
+    ["RakNetNakResendDelayMs"] = 1000,
+    ["RakNetResendRttMultiple"] = 10,
+    ["RakNetSelectTimeoutMs"] = 1,
+    ["DFFlagDebugMechanismInterpolationWorldSpace"] = true,
+    ["DFFlagSimLocalBallSocketInterpolation"] = true,
+    ["DFIntCheckPVDifferencesForInterpolationMinRotVelThresholdRadsPerSecHundredth"] = 0,
+    ["DFIntCheckPVDifferencesForInterpolationMinVelThresholdStudsPerSecHundredth"] = 0,
+    ["DFIntGameplayNetInterpolationDistanceCorrectionSampleMillionth"] = 1000000,
+    ["DFIntInterpolationFramePositionThresholdMillionth"] = 5,
+    ["DFIntInterpolationFrameRotVelocityThresholdMillionth"] = 1,
+    ["DFIntInterpolationFrameVelocityThresholdMillionth"] = 5,
+    ["DFIntInterpolationMinAssemblyCount"] = 1,
+    ["DFIntInterpolationNumMechanismsBatchSize"] = 1,
+    ["DFIntInterpolationNumMechanismsPerTask"] = 4,
+    ["DFIntInterpolationNumParallelTasks"] = 350,
+    ["DFIntMaxInterpolationRecursionsBeforeCheck"] = 50,
+    ["DFIntNumFramesToKeepAfterInterpolation"] = 2,
+    ["FFlagInterpolationAwareTargetTime"] = false,
+    ["FIntInterpolationMaxDelayMSec"] = 5000,
+    ["DFIntTargetTimeDelayFacctorTenths"] = 13,
+    ["DFIntMaxAverageFrameDelayExceedFactor"] = 0,
+    ["DFIntMaxFrameBufferSize"] = 4,
+    ["DFFlagPlayerHumanoidPropertyUpdateRestrict"] = false,
+    ["DFIntTimestepArbiterBoundingBoxIntersectionThresholdThou2"] = 1073741823,
+    ["DFIntGameNetPVHeaderRotationOrientIdToleranceExponent"] = -2147483647,
+    ["DFIntTimestepArbiterVelocityCriteriaThresholdTwoDt"] = 2147483646,
+    ["DFIntTimestepArbiterAngAccelerationThresholdThou"] = 1073741823,
+    ["DFIntGameNetPVHeaderTranslationZeroCutoffExponent"] = -5000,
+    ["DFIntRaknetBandwidthInfluxHundredthsPercentageV2"] = 10000,
+    ["DFIntDebugDefaultTargetWorldStepsPerFrame"] = -2147483648,
+    ["DFIntSimExplicitlyCappedTimestepMultiplier"] = 2147483646,
+    ["DFIntSimOwnedNOUCountThresholdMillionth"] = 2147483647,
+    ["DFIntMegaReplicatorNetworkQualityProcessorUnit"] = 10,
+    ["DFIntMemoryUtilityCurveBaseHundrethsPercent"] = 10000,
+    ["DFIntTimestepArbiterHumanoidTurningVelThreshold"] = 1,
+    ["DFIntTimestepArbiterHumanoidLinearVelThreshold"] = 1,
+    ["DFIntRaknetBandwidthPingSendEveryXSeconds"] = 1,
+    ["DFIntMemoryUtilityCurveTotalMemoryReserve"] = 0,
+    ["DFIntStreamJobNOUVolumeLengthCap"] = 2147483647,
+    ["DFIntWaitOnUpdateNetworkLoopEndedMS"] = 5000,
+    ["DFIntGameNetDontSendRedundantNumTimes"] = 1,
+    ["DFIntWaitOnRecvFromLoopEndedMS"] = 100,
+    ["DFIntNumAssetsMaxToPreload"] = 9999999,
+    ["DFIntAssetPreloading"] = 9999999,
+    ["DFIntCodecMaxOutgoingFrames"] = 10000,
+    ["DFIntCodecMaxIncomingPackets"] = 100,
+    ["DFIntPlayerNetworkUpdateQueueSize"] = 20,
+    ["DFIntPlayerNetworkUpdateRate"] = 1,
+    ["DFIntServerPhysicsUpdateRate"] = 1,
+    ["DFIntMaxAcceptableUpdateDelay"] = 10000,
+    ["DFIntCanHideGuiGroupId"] = 32380007,
+    ["DFIntNetworkLatencyTolerance"] = 1000,
+    ["DFIntOptimizePingThreshold"] = 50,
+    ["DFIntNetworkPrediction"] = 120,
+    ["DFIntConnectionMTUSize"] = 900,
+    ["DFIntServerTickRate"] = 1,
+    ["DFIntDataSenderRate"] = 1,
+    ["DFStringTelemetryV2Url"] = "0.0.0.0",
+    ["FFlagDebugEnableFastEventProcessing"] = true,
+    ["FFlagDebugEnableNewWebView2DevTool"] = true,
+    ["FFlagLargeReplicatorSerializeRead3"] = true,
+    ["FFlagDebugNextGenRepAttributeRep"] = true,
+    ["FFlagImproveShiftLockTransition"] = true,
+    ["FFlagPropertiesEnableTelemetry"] = false,
+    ["FFlagMessageBusCallOptimization"] = true,
+    ["FFlagOptimizeNetworkTransport"] = true,
+    ["FFlagEnableTelemetryProtocol"] = false,
+    ["FFlagEnableTelemetryService1"] = false,
+    ["FFlagUserShowGuiHideToggles"] = true,
+    ["FFlagOpenTelemetryEnabled2"] = false,
+    ["FFlagDebugEnableFastSignal"] = true,
+    ["FFlagEnableQuickGameLaunch"] = true,
+    ["FFlagEnableSoundPreloading"] = true,
+    ["FFlagSimlslandizerManager"] = false,
+    ["FFlagLargeReplicatorEnabled9"] = true,
+    ["FFlagLargeReplicatorRead5"] = true,
+    ["FFlagOptimizeServerTickRate"] = true,
+    ["FFlagOptimizeNetworkRouting"] = true,
+    ["FFlagUserInputLatencyFix"] = true,
+    ["FFlagAdServiceEnabled"] = false,
+    ["FFlagOptimizeNetwork"] = true,
+    ["FFlagLuauCodegen"] = true,
+    ["FIntMaxTimestepMultiplierIntegrationError"] = 2147483647,
+    ["FIntMaxTimestepMultiplierAcceleration"] = 2147483647,
+    ["FIntMaxTimestepMultiplierVelocity"] = 2147483647,
+    ["FIntRakNetResendBufferArrayLength"] = 128,
+    ["FIntActivatedCountTimerMSKeyboard"] = 1,
+    ["FIntActivatedCountTimerMSMouse"] = 1,
+    ["FIntCLI20390_2"] = 1,
+    ["FLogNetwork"] = 7,
+}
+
+
+        local function desyncSetFlag(flag, value)
+    if type(setfflag) == "function" then
+        local ok = pcall(setfflag, flag, value)
+        if ok then return true end
+    end
+    if debug and type(debug.setfflag) == "function" then
+        local ok = pcall(debug.setfflag, flag, value)
+        if ok then return true end
+    end
+    return false
+end
+
+
+        local busy = false
+        local finished = false
+        local desyncButton
+
+        P.header("Desync")
+
+        desyncButton = P.action("Применить Desync",
+            "Применяет флаги из message.txt без FPS-флагов. Может вызвать откаты, разрыв соединения и зависания. Прежние значения не сохраняются; KILL SCRIPT их не восстанавливает.",
+            function()
+                if busy or finished or not alive then return end
+                busy = true
+                desyncButton.Text = "Desync: выполняется..."
+
+                task.spawn(function()
+                    local function setStatus(text)
+                        if alive and desyncButton.Parent then
+                            desyncButton.Text = text
+                        end
+                    end
+
+                    -- Отдельная операция из исходного message.txt.
+                    -- Наличие/доступность этого метода не предполагается.
+                    local sendRateOk, sendRateError = pcall(function()
+                        game:GetService("NetworkClient"):SetSendRate(1)
+                    end)
+
+                    if not sendRateOk then
+                        warn("[Nyx Desync] SetSendRate: "
+                            .. tostring(sendRateError))
+                    end
+
+                    local attempted = 0
+                    local noException = 0
+                    local rejected = 0
+
+                    for flag, value in pairs(desyncFlags) do
+                        if not alive then
+                            busy = false
+                            return
+                        end
+
+                        attempted += 1
+
+                        if desyncSetFlag(flag, value) then
+                            noException += 1
+                        else
+                            rejected += 1
+                        end
+
+                        task.wait(0.05)
+                    end
+
+                    busy = false
+                    finished = true
+
+                    setStatus(string.format(
+                        "Desync: %d/%d вызовов без ошибки",
+                        noException,
+                        attempted
+                    ))
+
+                    print(string.format(
+                        "[Nyx Desync] Без исключения: %d; отклонено: %d; "
+                        .. "SetSendRate без исключения: %s. "
+                        .. "Изменение значений и эффект не проверены.",
+                        noException,
+                        rejected,
+                        tostring(sendRateOk)
+                    ))
+                end)
+            end)
+    end
+
+
     
     P.header("Оформление мира")
 
