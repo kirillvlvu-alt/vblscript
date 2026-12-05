@@ -42,62 +42,6 @@ do
 end
 
 ---------------------------------------------------------------- данные
-local KEYS = {
-    { id = "WA", text = "W+A", dir = Vector2.new(-1, -1), c = 0, r = 0 },
-    { id = "W",  text = "W",   dir = Vector2.new(0, -1),  c = 1, r = 0 },
-    { id = "WD", text = "W+D", dir = Vector2.new(1, -1),  c = 2, r = 0 },
-    { id = "A",  text = "A",   dir = Vector2.new(-1, 0),  c = 0, r = 1 },
-    { id = "D",  text = "D",   dir = Vector2.new(1, 0),   c = 2, r = 1 },
-    { id = "SA", text = "S+A", dir = Vector2.new(-1, 1),  c = 0, r = 2 },
-    { id = "S",  text = "S",   dir = Vector2.new(0, 1),   c = 1, r = 2 },
-    { id = "SD", text = "S+D", dir = Vector2.new(1, 1),   c = 2, r = 2 },
-}
-local COLS = { 0.70, 0.80, 0.90 }
-local ROWS = { 0.40, 0.60, 0.80 }
-
-local PRESS_COLORS = {
-    Color3.fromRGB(0, 170, 255),
-    Color3.fromRGB(0, 220, 120),
-    Color3.fromRGB(255, 70, 70),
-    Color3.fromRGB(255, 255, 255),
-    Color3.fromRGB(180, 90, 255),
-    Color3.fromRGB(255, 190, 0),
-}
-
--- сектора стика 2: угол по часовой стрелке от "вперёд"
-local SECT = {
-    { text = "W",   ang = 0,   diag = false },
-    { text = "W+D", ang = 45,  diag = true },
-    { text = "D",   ang = 90,  diag = false },
-    { text = "S+D", ang = 135, diag = true },
-    { text = "S",   ang = 180, diag = false },
-    { text = "S+A", ang = 225, diag = true },
-    { text = "A",   ang = 270, diag = false },
-    { text = "W+A", ang = 315, diag = true },
-}
-
-local function dirOf(angDeg)
-    local r = math.rad(angDeg)
-    return Vector2.new(math.sin(r), -math.cos(r))
-end
-
-local function angleOf(dir)
-    return math.deg(math.atan2(dir.X, -dir.Y)) % 360
-end
-
--- n = 8 или 4; prev = текущий сектор; hys = запас в градусах против дрожания на границе
-local function sectorOf(dir, n, prev, hys)
-    local a = angleOf(dir)
-    local step = 360 / n
-    if prev and (n == 8 or not SECT[prev].diag) then
-        local diff = math.abs((a - SECT[prev].ang + 180) % 360 - 180)
-        if diff <= step / 2 + hys then return prev end
-    end
-    local idx = math.floor((a + step / 2) / step) % n
-    return idx * (8 / n) + 1
-end
-
-local function K(id, s) return "B_" .. id .. "_" .. s end
 
 local DEFAULT = {
     DirectionalJumpOn = 0,
@@ -108,21 +52,7 @@ local DEFAULT = {
     Size = 170, X = 0.14, Y = 0.72,
     Deadzone = 0.04, Opacity = 0.55,
     Adaptive = 1, Follow = 1, TapDir = 0,
-    -- стик 2: поведение
-    S2_On = 0,
-    S2_Size = 200, S2_X = 0.38, S2_Y = 0.66,
-    S2_Deadzone = 0.1, S2_Adaptive = 0, S2_Follow = 0, S2_TapDir = 1,
-    S2_Snap = 1, S2_Dirs = 8, S2_Hys = 4,
-    -- стик 2: вид
-    S2_Opacity = 0.6, S2_Round = 0.5, S2_Stroke = 1, S2_StrokeW = 2,
-    S2_Letters = 1, S2_LetterSize = 0.24, S2_DiagScale = 0.6,
-    S2_LetterDist = 0.72, S2_LetterOp = 0.9, S2_Lines = 0,
-    S2_Knob = 0.42, S2_KnobSnap = 0,
-    S2_Color = 1,
-    PointOn = 1, -- точка в центре (джойстик 1 и 2)
-    -- кнопки
-    BtnSize = 60, BtnOpacity = 0.55, BtnRound = 0.2,
-    BtnLabels = 1, BtnStroke = 1, BtnLatch = 0, BtnColor = 1,
+        PointOn = 1,
     -- предикт
     PredictOn = 1, RayLength = 80,
     -- оптимизация (1 = пункт включён, то есть этот вид нагрузки убирается)
@@ -146,20 +76,15 @@ local DEFAULT = {
     WorldTintR = 255,
     WorldTintG = 255,
     WorldTintB = 255,
-    HitboxRainbowOn = 0,
-    HitboxRainbowPeriod = 8,
-    HitboxRainbowSaturation = 1,
-    HitboxRainbowBrightness = 1,
+    WorldTintStrength = 1,
+    WorldTintTransparency = 0,
+    WorldTintRedStrength = 1,
+    WorldTintGreenStrength = 1,
+    WorldTintBlueStrength = 1,
     -- интерфейс
     GearX = 0.92, GearY = 0.2,
     PanelX = 0.5, PanelY = 0.5,
 }
-for _, k in ipairs(KEYS) do
-    DEFAULT[K(k.id, "On")] = 1
-    DEFAULT[K(k.id, "X")] = COLS[k.c + 1]
-    DEFAULT[K(k.id, "Y")] = ROWS[k.r + 1]
-    DEFAULT[K(k.id, "Scale")] = 1
-end
 
 -- Общие пользовательские цвета: хранятся числами в существующем JSON.
 for index, packed in ipairs({
@@ -169,18 +94,6 @@ for index, packed in ipairs({
     0xFFFFFF,
 }) do
     DEFAULT["CustomColor" .. index] = packed
-end
-
-DEFAULT.HitboxCustomCycle = 0
-
-for index, rgb in ipairs({
-    { 255, 70, 100 },
-    { 0, 220, 255 },
-    { 170, 80, 255 },
-}) do
-    DEFAULT["Cycle" .. index .. "R"] = rgb[1]
-    DEFAULT["Cycle" .. index .. "G"] = rgb[2]
-    DEFAULT["Cycle" .. index .. "B"] = rgb[3]
 end
 
 ---------------------------------------------------------------- конфиг
@@ -247,15 +160,7 @@ local function stroke(parent, color, transparency, thickness)
     return s
 end
 
-local function pressColor(idx)
-    return PRESS_COLORS[math.clamp(math.floor(idx + 0.5), 1, #PRESS_COLORS)]
-end
-
 local editMode = false
-local selectMode = false
-local selId = KEYS[2].id
-local pressed = {}
-local onSelect = function() end
 local applyLayout, applyVisual
 
 ---------------------------------------------------------------- ввод: общие хелперы
@@ -323,76 +228,57 @@ local function clampPos(kx, ky, size)
     cfg[ky] = math.clamp(cfg[ky], r / v.Y, 1 - r / v.Y)
 end
 
-local function makeMover(obj, kx, ky, selectId)
-    local off = Vector2.zero
-    bindDrag(obj,
-        function(i)
+local function makeMover(obj, kx, ky)
+    local offset = Vector2.zero
+
+    bindDrag(
+        obj,
+        function(input)
             if not editMode then return false end
-            if selectId then
-                selId = selectId
-                onSelect()
-            end
-            off = objCenter(obj) - Vector2.new(i.Position.X, i.Position.Y)
+
+            offset = objCenter(obj) - Vector2.new(
+                input.Position.X,
+                input.Position.Y
+            )
         end,
-        function(i)
+        function(input)
             if not editMode then return end
-            local v = gui.AbsoluteSize
-            local p = Vector2.new(i.Position.X, i.Position.Y) + off
-            cfg[kx] = p.X / v.X
-            cfg[ky] = p.Y / v.Y
+
+            local viewport = gui.AbsoluteSize
+            if viewport.X <= 0 or viewport.Y <= 0 then return end
+
+            local position = Vector2.new(
+                input.Position.X,
+                input.Position.Y
+            ) + offset
+
+            cfg[kx] = position.X / viewport.X
+            cfg[ky] = position.Y / viewport.Y
             applyLayout()
         end,
-        saveCfg)
+        saveCfg
+    )
 end
 
----------------------------------------------------------------- фабрика стиков
--- p = "" для стика 1, "S2_" для стика 2 (круг с направлениями)
-local function newStick(p, compass)
-    local S = { axis = Vector2.zero, sector = nil, origin = Vector2.zero }
-    local function g(n) return cfg[p .. n] end
 
+---------------------------------------------------------------- ПЕРВЫЙ ДЖОЙСТИК
+local stick1 = {
+    axis = Vector2.zero,
+    origin = Vector2.zero,
+}
+
+do
     local base = Instance.new("Frame")
-    base.Name = compass and "Stick2Base" or "Base"
+    base.Name = "Base"
     base.AnchorPoint = Vector2.new(0.5, 0.5)
     base.BackgroundColor3 = DARK
     base.BorderSizePixel = 0
     base.Active = true
     base.Parent = gui
-    local corner = round(base)
+    round(base)
+
     local baseStroke = stroke(base, WHITE, 0.5, 2)
 
-    local lines, labels = {}, {}
-
-    if compass then
-        -- разделители секторов (по желанию)
-        for k = 1, 4 do
-            local l = Instance.new("Frame")
-            l.AnchorPoint = Vector2.new(0.5, 0.5)
-            l.Position = UDim2.fromScale(0.5, 0.5)
-            l.BackgroundColor3 = WHITE
-            l.BorderSizePixel = 0
-            l.ZIndex = 2
-            l.Parent = base
-            lines[k] = l
-        end
-
-        -- буквы: только текст, без фона
-        for i, sec in ipairs(SECT) do
-            local t = Instance.new("TextLabel")
-            t.AnchorPoint = Vector2.new(0.5, 0.5)
-            t.BackgroundTransparency = 1
-            t.BorderSizePixel = 0
-            t.Font = Enum.Font.GothamBold
-            t.TextScaled = true
-            t.TextColor3 = LETTER_IDLE
-            t.Text = sec.text
-            t.ZIndex = 5
-            t.Parent = base
-            labels[i] = t
-        end
-    end
-
-    -- ручка (точка в центре, как в стике 1)
     local knob = Instance.new("Frame")
     knob.Name = "Knob"
     knob.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -403,273 +289,105 @@ local function newStick(p, compass)
     knob.Parent = base
     round(knob)
 
-    function S.visual()
-        local o = g("Opacity")
-        if editMode then o = math.max(o, 0.45) end
-        base.BackgroundTransparency = 1 - o
-        knob.BackgroundTransparency = 1 - math.min(1, o + 0.25)
-
-        if not compass then
-            baseStroke.Color = editMode and BLUE or WHITE
-            baseStroke.Transparency = editMode and 0 or (1 - math.min(1, o + 0.1))
-            knob.Visible = cfg.PointOn == 1 or editMode
-            return
+    function stick1.visual()
+        local opacity = cfg.Opacity
+        if editMode then
+            opacity = math.max(opacity, 0.45)
         end
 
-        local col = pressColor(g("Color"))
+        base.BackgroundTransparency = 1 - opacity
+        knob.BackgroundTransparency =
+            1 - math.min(1, opacity + 0.25)
 
-        baseStroke.Enabled = g("Stroke") == 1 or editMode
-        baseStroke.Thickness = g("StrokeW")
         baseStroke.Color = editMode and BLUE or WHITE
-        baseStroke.Transparency = editMode and 0 or (1 - math.min(1, o + 0.1))
+        baseStroke.Transparency = editMode
+            and 0
+            or (1 - math.min(1, opacity + 0.1))
 
         knob.Visible = cfg.PointOn == 1 or editMode
-
-        local lop = g("LetterOp")
-        if editMode then lop = math.max(lop, 0.45) end
-        local showText = g("Letters") == 1 or editMode
-        for i, lab in ipairs(labels) do
-            if not showText then
-                lab.TextTransparency = 1
-            elseif S.sector == i then
-                lab.TextTransparency = 0
-                lab.TextColor3 = col
-            else
-                lab.TextTransparency = 1 - lop
-                lab.TextColor3 = LETTER_IDLE
-            end
-        end
-
-        for _, l in ipairs(lines) do
-            l.BackgroundTransparency = 1 - math.min(1, o * 0.9)
-        end
     end
 
-    function S.layout()
-        clampPos(p .. "X", p .. "Y", g("Size"))
-        local s = g("Size")
-        base.Visible = g("On") == 1
-        base.Size = UDim2.fromOffset(s, s)
-        base.Position = UDim2.fromScale(g("X"), g("Y"))
+    function stick1.layout()
+        clampPos("X", "Y", cfg.Size)
 
-        if not compass then
-            local k = math.floor(s * 0.42)
-            knob.Size = UDim2.fromOffset(k, k)
-            S.visual()
-            return
-        end
+        base.Visible = cfg.On == 1
+        base.Size = UDim2.fromOffset(cfg.Size, cfg.Size)
+        base.Position = UDim2.fromScale(cfg.X, cfg.Y)
 
-        corner.CornerRadius = UDim.new(g("Round"), 0)
-        local k = math.floor(s * g("Knob"))
-        knob.Size = UDim2.fromOffset(k, k)
+        local knobSize = math.floor(cfg.Size * 0.42)
+        knob.Size = UDim2.fromOffset(knobSize, knobSize)
 
-        local r = s / 2
-        local n = g("Dirs")
-
-        -- буквы: основные (W A S D) обычные, диагонали меньше
-        local ls = s * g("LetterSize")
-        local ds = g("DiagScale")
-        for i, sec in ipairs(SECT) do
-            local lab = labels[i]
-            lab.Visible = (n == 8) or not sec.diag
-            if sec.diag then
-                local h = ls * ds
-                lab.Size = UDim2.fromOffset(h * 2.4, h)
-            else
-                lab.Size = UDim2.fromOffset(ls, ls)
-            end
-            local v = dirOf(sec.ang)
-            local d = r * g("LetterDist")
-            lab.Position = UDim2.new(0.5, v.X * d, 0.5, v.Y * d)
-        end
-
-        -- разделители
-        local angles = (n == 8) and { 22.5, 67.5, 112.5, 157.5 } or { 45, 135 }
-        for k2 = 1, 4 do
-            local l = lines[k2]
-            if angles[k2] and g("Lines") == 1 then
-                l.Visible = true
-                l.Rotation = angles[k2]
-                l.Size = UDim2.fromOffset(2, s - 6)
-            else
-                l.Visible = false
-            end
-        end
-
-        S.visual()
+        stick1.visual()
     end
 
-    function S.reset()
-        S.axis = Vector2.zero
+    function stick1.reset()
+        stick1.axis = Vector2.zero
         knob.Position = UDim2.fromScale(0.5, 0.5)
-        S.sector = nil
-        S.visual()
+        stick1.visual()
     end
 
-    local function update(input)
-        local radius = base.AbsoluteSize.X / 2
+    local function updateStick(input)
+        local radius = base.AbsoluteSize.X * 0.5
         if radius <= 0 then return end
-        local pos = Vector2.new(input.Position.X, input.Position.Y)
-        local delta = pos - S.origin
 
-        -- в режиме «направление по касанию» нейтраль не двигается
-        if g("TapDir") ~= 1 and g("Follow") == 1 and delta.Magnitude > radius then
-            S.origin = pos - delta.Unit * radius
-            delta = pos - S.origin
+        local position = Vector2.new(
+            input.Position.X,
+            input.Position.Y
+        )
+        local delta = position - stick1.origin
+
+        if cfg.TapDir ~= 1
+            and cfg.Follow == 1
+            and delta.Magnitude > radius then
+
+            stick1.origin = position - delta.Unit * radius
+            delta = position - stick1.origin
         end
 
-        local mag = math.min(delta.Magnitude, radius)
-        local dir = delta.Magnitude > 0 and delta.Unit or Vector2.zero
+        local magnitude = math.min(delta.Magnitude, radius)
+        local direction = delta.Magnitude > 0
+            and delta.Unit
+            or Vector2.zero
 
-        local newSector = nil
-        if mag / radius < g("Deadzone") then
-            S.axis = Vector2.zero
-        else
-            S.axis = dir
-            if compass then
-                newSector = sectorOf(dir, g("Dirs"), S.sector, g("Hys"))
-                if g("Snap") == 1 then
-                    S.axis = dirOf(SECT[newSector].ang)
-                end
-            end
-        end
+        stick1.axis = magnitude / radius < cfg.Deadzone
+            and Vector2.zero
+            or direction
 
-        local kdir = dir
-        if compass and g("KnobSnap") == 1 and newSector then
-            kdir = dirOf(SECT[newSector].ang)
-        end
-        knob.Position = UDim2.new(0.5, kdir.X * mag, 0.5, kdir.Y * mag)
-
-        if compass and newSector ~= S.sector then
-            S.sector = newSector
-            S.visual()
-        end
+        knob.Position = UDim2.new(
+            0.5, direction.X * magnitude,
+            0.5, direction.Y * magnitude
+        )
     end
 
-    bindDrag(base,
-        function(i)
-            if editMode or g("On") ~= 1 then return false end
-            if g("TapDir") == 1 then
-                S.origin = objCenter(base) -- нейтраль = центр круга, касание сразу задаёт направление
-            elseif g("Adaptive") == 1 then
-                S.origin = Vector2.new(i.Position.X, i.Position.Y)
+    bindDrag(
+        base,
+        function(input)
+            if editMode or cfg.On ~= 1 then
+                return false
+            end
+
+            if cfg.TapDir == 1 or cfg.Adaptive ~= 1 then
+                stick1.origin = objCenter(base)
             else
-                S.origin = objCenter(base)
+                stick1.origin = Vector2.new(
+                    input.Position.X,
+                    input.Position.Y
+                )
             end
         end,
-        update,
-        S.reset)
+        updateStick,
+        stick1.reset
+    )
 
-    makeMover(base, p .. "X", p .. "Y")
-    return S
-end
-
-local stick1 = newStick("", false)
-local stick2 = newStick("S2_", true)
-
----------------------------------------------------------------- кнопки направлений
-local btns = {}
-for _, k in ipairs(KEYS) do
-    local f = Instance.new("Frame")
-    f.Name = "Btn_" .. k.id
-    f.AnchorPoint = Vector2.new(0.5, 0.5)
-    f.BackgroundColor3 = DARK
-    f.BorderSizePixel = 0
-    f.Active = true
-    f.Parent = gui
-    local corner = round(f, UDim.new(0.2, 0))
-    local st = stroke(f, WHITE, 0.5, 1.5)
-
-    local l = Instance.new("TextLabel")
-    l.BackgroundTransparency = 1
-    l.AnchorPoint = Vector2.new(0.5, 0.5)
-    l.Position = UDim2.fromScale(0.5, 0.5)
-    l.Size = UDim2.fromScale(0.7, 0.4)
-    l.Font = Enum.Font.GothamBold
-    l.TextScaled = true
-    l.TextColor3 = WHITE
-    l.Text = k.text
-    l.Parent = f
-
-    btns[k.id] = { frame = f, label = l, stroke = st, corner = corner, dir = k.dir, key = k }
-end
-
-local function btnVisual()
-    local bo = cfg.BtnOpacity
-    if editMode then bo = math.max(bo, 0.45) end
-    local tBase = 1 - bo
-    local tTop = 1 - math.min(1, bo * 1.4)
-    local tLine = 1 - math.min(1, bo * 1.1)
-    local col = pressColor(cfg.BtnColor)
-
-    for id, b in pairs(btns) do
-        local on = pressed[id]
-        b.frame.BackgroundColor3 = on and col or DARK
-        b.frame.BackgroundTransparency = on and tTop or tBase
-        b.label.TextTransparency = tTop
-        b.label.Visible = cfg.BtnLabels == 1 or editMode
-        b.label.TextColor3 = (on and col == WHITE) and DARK or WHITE
-
-        local picked = selectMode and id == selId
-        b.stroke.Enabled = cfg.BtnStroke == 1 or editMode or picked
-        b.stroke.Color = picked and YELLOW or (editMode and BLUE or WHITE)
-        b.stroke.Transparency = (picked or editMode) and 0 or tLine
-    end
-end
-
-local function btnPx(id)
-    return math.floor(cfg.BtnSize * cfg[K(id, "Scale")] + 0.5)
-end
-
-local function btnLayout()
-    for _, k in ipairs(KEYS) do
-        local b = btns[k.id]
-        local s = btnPx(k.id)
-        clampPos(K(k.id, "X"), K(k.id, "Y"), s)
-        b.frame.Size = UDim2.fromOffset(s, s)
-        b.frame.Position = UDim2.fromScale(cfg[K(k.id, "X")], cfg[K(k.id, "Y")])
-        b.frame.Visible = cfg[K(k.id, "On")] == 1
-        b.corner.CornerRadius = UDim.new(cfg.BtnRound, 0)
-    end
-    btnVisual()
+    makeMover(base, "X", "Y")
 end
 
 function applyLayout()
     stick1.layout()
-    stick2.layout()
-    btnLayout()
 end
 
 function applyVisual()
     stick1.visual()
-    stick2.visual()
-    btnVisual()
-end
-
-local function clearButtons()
-    pressed = {}
-    applyVisual()
-end
-
-for _, k in ipairs(KEYS) do
-    local f = btns[k.id].frame
-    bindDrag(f,
-        function()
-            if editMode then return false end
-            if cfg.BtnLatch == 1 then
-                pressed[k.id] = (not pressed[k.id]) or nil
-                applyVisual()
-                return false
-            end
-            pressed[k.id] = true
-            applyVisual()
-        end,
-        function() end,
-        function()
-            pressed[k.id] = nil
-            applyVisual()
-        end)
-    makeMover(f, K(k.id, "X"), K(k.id, "Y"), k.id)
 end
 
 applyLayout()
@@ -677,27 +395,24 @@ applyLayout()
 ---------------------------------------------------------------- движение
 local curMove = Vector2.zero
 
--- приоритет: кнопки → стик 2 → стик 1
-RunService:BindToRenderStep("NyxJoystick", Enum.RenderPriority.Input.Value + 1, function()
-    local sum = Vector2.zero
-    for id in pairs(pressed) do
-        sum += btns[id].dir
-    end
+RunService:BindToRenderStep(
+    "NyxJoystick",
+    Enum.RenderPriority.Input.Value + 1,
+    function()
+        curMove = cfg.On == 1 and stick1.axis or Vector2.zero
 
-    if sum.Magnitude > 0 then
-        curMove = sum.Unit
-    elseif stick2.axis.Magnitude > 0 then
-        curMove = stick2.axis
-    else
-        curMove = stick1.axis
-    end
+        local character = lp.Character
+        local humanoid = character
+            and character:FindFirstChildOfClass("Humanoid")
 
-    local char = lp.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if hum then
-        hum:Move(Vector3.new(curMove.X, 0, curMove.Y), true) -- относительно камеры
+        if humanoid and cfg.On == 1 then
+            humanoid:Move(
+                Vector3.new(curMove.X, 0, curMove.Y),
+                true
+            )
+        end
     end
-end)
+)
 
 -- прячем стоковый стик, прыжок остаётся
 local hidden = {}
@@ -1334,7 +1049,6 @@ local function newPage()
 end
 
 local function resetS1() stick1.reset() end
-local function resetS2() stick2.reset() end
 
 ---------------- верх панели
 local editBtn = menuStyle.switch(panel, "Перемещение", 32, 32)
@@ -1363,14 +1077,12 @@ local function makeTab(i, text, name)
     return b
 end
 makeTab(1, "Джостики", "joy")
-makeTab(2, "Кнопки", "btn")
-makeTab(3, "Полезное", "ray")
-makeTab(4, "Опт", "opt")
+makeTab(2, "Полезное", "ray")
+makeTab(3, "Опт", "opt")
 
 local pages = {}
 
 ---------------- страница «Джостики»
-local dirsBtn, color2Btn
 do
     local P = newPage()
     pages.joy = P
@@ -1410,265 +1122,10 @@ do
         "Если палец ушёл дальше края круга, нейтраль подтягивается за ним. Так лёгкий сдвиг влево или вправо всегда даёт одинаково чуткий угол. Не работает, пока включено «Направление по касанию».",
         "Follow")
 
-    P.header("Джойстик 2 — поведение")
-
-    P.toggle("Джойстик 2 включён",
-        "Включает круг с буквами W A S D и диагоналями. По умолчанию выключен. Включи и нажми «Перемещение», чтобы поставить его на удобное место.",
-        "S2_On", resetS2)
-
-    P.slider("Размер",
-        "Диаметр круга. Чем больше, тем шире каждый сектор и тем легче попасть в нужное направление.",
-        100, 340,
-        function() return cfg.S2_Size end,
-        function(v) cfg.S2_Size = math.floor(v + 0.5); applyLayout() end, px)
-
-    P.slider("Мёртвая зона",
-        "Радиус в центре, внутри которого направление не выбирается. Касание в центре — стоишь.",
-        0, 0.5,
-        function() return cfg.S2_Deadzone end,
-        function(v) cfg.S2_Deadzone = r2(v) end, pct)
-
-    P.toggle("Направление по касанию",
-        "Нажми на букву (или рядом с ней), и персонаж сразу идёт в это направление. Тянуть от центра не нужно: направление определяется тем, где относительно центра ты коснулся. Нейтраль всегда в центре, поэтому «Центр под палец» и «Центр следует» при этом не работают. Включено по умолчанию.",
-        "S2_TapDir", resetS2)
-
-    P.toggle("Привязка к направлениям",
-        "Движение идёт строго по центру выбранного сектора. Если палец чуть дрожит внутри сектора, направление не плывёт. Выключи, чтобы угол был свободным и точным, а подсвечивалась ближайшая буква.",
-        "S2_Snap", resetS2)
-
-    dirsBtn = P.action("Направлений: 8",
-        "Переключает между 8 направлениями (W, A, S, D и 4 диагонали) и 4 направлениями (только W, A, S, D). В режиме 4 диагонали исчезают вместе с буквами.",
-        function()
-            cfg.S2_Dirs = (cfg.S2_Dirs == 8) and 4 or 8
-            stick2.reset()
-            applyLayout()
-            refreshToggles()
-            saveCfg()
-        end)
-
-    P.slider("Залипание сектора",
-        "Запас в градусах на границе секторов. Пока палец не зашёл за границу на это значение, прежний сектор остаётся. Убирает дёргание между W и W+D при скольжении пальца. 0 — выключено, 3–8° — комфортно.",
-        0, 20,
-        function() return cfg.S2_Hys end,
-        function(v) cfg.S2_Hys = math.floor(v + 0.5) end,
-        function(v) return int(v) .. "°" end)
-
-    P.toggle("Центр под палец",
-        "Нейтраль там, куда лёг палец. Работает только если «Направление по касанию» выключено.",
-        "S2_Adaptive")
-
-    P.toggle("Центр следует",
-        "Если палец ушёл за край круга, нейтраль подтягивается за ним. Работает только если «Направление по касанию» выключено.",
-        "S2_Follow")
-
-    P.header("Вид 2 — круг")
-
-    P.slider("Прозрачность",
-        "Видимость заливки круга. 0% — круг невидим, но работает.",
-        0, 1,
-        function() return cfg.S2_Opacity end,
-        function(v) cfg.S2_Opacity = r2(v); applyVisual() end, pct)
-
-    P.slider("Скругление",
-        "Форма: от квадрата (0%) до идеального круга (100%).",
-        0, 0.5,
-        function() return cfg.S2_Round end,
-        function(v) cfg.S2_Round = r2(v); applyLayout() end,
-        function(v) return pct(v * 2) end)
-
-    P.toggle("Обводка",
-        "Белая рамка вокруг круга. Помогает видеть границу, когда заливка почти прозрачная.",
-        "S2_Stroke")
-
-    P.slider("Толщина обводки",
-        "Толщина рамки в пикселях.",
-        1, 6,
-        function() return cfg.S2_StrokeW end,
-        function(v) cfg.S2_StrokeW = math.floor(v + 0.5); applyVisual() end, px)
-
-    P.toggle("Разделители",
-        "Тонкие линии между секторами. По умолчанию выключены, чтобы круг был чистым.",
-        "S2_Lines")
-
-    P.header("Буквы")
-
-    P.toggle("Буквы",
-        "Подписи направлений: W, A, S, D и диагонали. Без фона, только текст. Активная буква подсвечивается цветом.",
-        "S2_Letters")
-
-    P.slider("Размер основных (WASD)",
-        "Размер букв W, A, S, D относительно круга.",
-        0.12, 0.4,
-        function() return cfg.S2_LetterSize end,
-        function(v) cfg.S2_LetterSize = r2(v); applyLayout() end, pct)
-
-    P.slider("Размер диагоналей",
-        "Размер букв W+A, W+D, S+A, S+D относительно основных. 100% — одинаковые, меньше — диагонали мельче.",
-        0.3, 1,
-        function() return cfg.S2_DiagScale end,
-        function(v) cfg.S2_DiagScale = r2(v); applyLayout() end, pct)
-
-    P.slider("Дальность букв",
-        "Как далеко от центра стоят буквы. Больше — ближе к краю, меньше — ближе к центру.",
-        0.45, 0.95,
-        function() return cfg.S2_LetterDist end,
-        function(v) cfg.S2_LetterDist = r2(v); applyLayout() end, pct)
-
-    P.slider("Прозрачность букв",
-        "Видимость текста неактивных букв. Активная буква всегда видна полностью.",
-        0, 1,
-        function() return cfg.S2_LetterOp end,
-        function(v) cfg.S2_LetterOp = r2(v); applyVisual() end, pct)
-
-    color2Btn = P.action("Цвет активной буквы",
-        "Цвет буквы, в чьём секторе сейчас палец. Нажимай, чтобы листать 6 вариантов: синий, зелёный, красный, белый, фиолетовый, жёлтый.",
-        function()
-            cfg.S2_Color = cfg.S2_Color % #PRESS_COLORS + 1
-            refreshToggles()
-            applyVisual()
-            saveCfg()
-        end)
-
-    P.header("Точка в центре")
-
-    P.toggle("Точка",
-        "Круглая точка в центре джойстика. Работает в обоих режимах — и в первом, и во втором. Едет за пальцем. Можно спрятать, если хватает подсветки буквы.",
-        "PointOn")
-
-    P.slider("Размер точки",
-        "Диаметр точки относительно круга. 42% — как в первом джойстике.",
-        0.1, 0.7,
-        function() return cfg.S2_Knob end,
-        function(v) cfg.S2_Knob = r2(v); applyLayout() end, pct)
-
-    P.toggle("Точка в сектор",
-        "Точка прыгает в центр выбранного сектора вместо того, чтобы точно следовать за пальцем.",
-        "S2_KnobSnap")
-
-    P.finish()
-end
-
----------------- страница «Кнопки»
-local gridCells, modeBtn, allBtn, colorBtn
-local refreshScale
-do
-    local P = newPage()
-    pages.btn = P
-    local sf = P.frame
-
-    P.slider("Размер кнопок",
-        "Общий размер всех кнопок направлений. Размер отдельной кнопки можно изменить ниже.",
-        30, 140,
-        function() return cfg.BtnSize end,
-        function(v) cfg.BtnSize = math.floor(v + 0.5); applyLayout() end, px)
-
-    P.slider("Прозрачность кнопок",
-        "Видимость кнопок. 0% — невидимы, но работают. Не зависит от прозрачности джойстиков.",
-        0, 1,
-        function() return cfg.BtnOpacity end,
-        function(v) cfg.BtnOpacity = r2(v); applyVisual() end, pct)
-
-    P.slider("Скругление",
-        "Форма кнопок: от квадрата (0%) до круга (100%).",
-        0, 0.5,
-        function() return cfg.BtnRound end,
-        function(v) cfg.BtnRound = r2(v); applyLayout() end,
-        function(v) return pct(v * 2) end)
-
-    P.toggle("Подписи",
-        "Буквы на кнопках (W, W+A и т. д.). Выключи для чистого вида, если ты и так знаешь раскладку.",
-        "BtnLabels")
-
-    P.toggle("Обводка",
-        "Рамка вокруг каждой кнопки.",
-        "BtnStroke")
-
-    P.toggle("Залипание",
-        "Тап включает кнопку, повторный тап выключает. Не нужно держать палец. Две кнопки можно включить вместе, они сложатся в диагональ.",
-        "BtnLatch", clearButtons)
-
-    colorBtn = P.action("Цвет нажатия",
-        "Цвет кнопки, пока она нажата. Листает 6 вариантов.",
-        function()
-            cfg.BtnColor = cfg.BtnColor % #PRESS_COLORS + 1
-            refreshToggles()
-            applyVisual()
-            saveCfg()
-        end)
-
-    -- сетка выбора
-    local gl = label(sf, "Сетка кнопок", P.y + 2, 16)
-    gl.Size = UDim2.new(1, -50, 0, 16)
-    makeHelp(sf, HELP_X, P.y - 2, "Сетка кнопок",
-        "Каждая клетка — одна кнопка. В режиме ПОКАЗ тап по клетке включает или выключает кнопку на экране. В режиме ВЫБОР тап выбирает кнопку, и ползунок «Размер выбранной» внизу меняет только её. Центральная клетка переключает режим.")
-    P.y += 24
-
-    local GRID_Y = P.y
-    gridCells = {}
-    local function gridBtn(c, r, text)
-        local b = Instance.new("TextButton")
-        b.Position = UDim2.fromOffset(12 + c * 93, GRID_Y + r * 28)
-        b.Size = UDim2.fromOffset(90, 25)
-        b.BackgroundColor3 = menuStyle.row
-        b.BorderSizePixel = 0
-        b.Text = text
-        b.TextColor3 = WHITE
-        b.Font = Enum.Font.GothamBold
-        b.TextSize = 12
-        b.AutoButtonColor = true
-        b.ZIndex = 11
-        b.Parent = sf
-        round(b, UDim.new(0, 6))
-        return b
-    end
-
-    for _, k in ipairs(KEYS) do
-        local b = gridBtn(k.c, k.r, k.text)
-        gridCells[k.id] = b
-        onTap(b, function()
-            if selectMode then
-                selId = k.id
-                onSelect()
-            else
-                cfg[K(k.id, "On")] = 1 - cfg[K(k.id, "On")]
-                pressed[k.id] = nil
-                applyLayout()
-                refreshToggles()
-                saveCfg()
-            end
-        end)
-    end
-    modeBtn = gridBtn(1, 1, "")
-    onTap(modeBtn, function()
-        selectMode = not selectMode
-        refreshToggles()
-        applyVisual()
-    end)
-    P.y += 90
-
-    allBtn = P.action("Показать все кнопки",
-        "Включает все 8 кнопок разом. Если все уже видны, прячет их все.",
-        function()
-            local all = true
-            for _, k in ipairs(KEYS) do
-                if cfg[K(k.id, "On")] ~= 1 then all = false end
-            end
-            for _, k in ipairs(KEYS) do
-                cfg[K(k.id, "On")] = all and 0 or 1
-            end
-            pressed = {}
-            applyLayout()
-            refreshToggles()
-            saveCfg()
-        end)
-
-    refreshScale = P.slider("Размер выбранной",
-        "Индивидуальный размер той кнопки, которая выбрана (режим ВЫБОР в сетке или касание кнопки в режиме «Перемещение»). От 0.4× до 2.5× от общего размера.",
-        0.4, 2.5,
-        function() return cfg[K(selId, "Scale")] end,
-        function(v) cfg[K(selId, "Scale")] = math.floor(v * 20 + 0.5) / 20; applyLayout() end,
-        function(v) return string.format("%.2fx", v) end,
-        function() return "Размер выбранной (" .. btns[selId].key.text .. ")" end)
+        P.toggle("Точка в центре",
+        "Показывает точку первого джойстика.",
+        "PointOn",
+        applyVisual)
 
     P.finish()
 end
@@ -1760,49 +1217,10 @@ do
                 math.floor(v * 100 + 0.5) / 100
         end,
         f2)
+        
 
     P.palette("Цвет заливки", "Hitbox")
     
-    P.toggle("RGB-переливание заливки",
-        "Плавно меняет оттенок заливки у всех мячей. При выключении возвращается выбранный цвет RGB.",
-        "HitboxRainbowOn")
-
-    P.slider("Время полного переливания",
-        "Сколько секунд занимает полный цикл цветов. Меньше — быстрее.",
-        2, 30,
-        function() return cfg.HitboxRainbowPeriod end,
-        function(v)
-            cfg.HitboxRainbowPeriod = math.floor(v * 10 + 0.5) / 10
-        end,
-        function(v) return string.format("%.1f с", v) end)
-
-    P.slider("Насыщенность переливания",
-        "0 — белый; 1 — насыщенные цвета.",
-        0, 1,
-        function() return cfg.HitboxRainbowSaturation end,
-        function(v)
-            cfg.HitboxRainbowSaturation =
-                math.floor(v * 100 + 0.5) / 100
-        end,
-        f2)
-
-    P.slider("Яркость переливания",
-        "Яркость цвета HSV. Это не источник света и не настройка прозрачности.",
-        0, 1,
-        function() return cfg.HitboxRainbowBrightness end,
-        function(v)
-            cfg.HitboxRainbowBrightness =
-                math.floor(v * 100 + 0.5) / 100
-        end,
-        f2)
-    
-        P.toggle("Переливание между выбранными цветами",
-        "При включённом RGB-переливании использует цикл 1 → 2 → 3 → 1 вместо полной радуги.",
-        "HitboxCustomCycle")
-
-    P.palette("Переливание: цвет 1", "Cycle1")
-    P.palette("Переливание: цвет 2", "Cycle2")
-    P.palette("Переливание: цвет 3", "Cycle3")
     P.header("Ball Predict")
 
     P.toggle("Предикт линии",
@@ -1880,6 +1298,46 @@ do
         "WorldTintOn")
 
         P.palette("Цвет мира", "WorldTint")
+        
+            P.slider("Сила цветового фильтра",
+        "0 — исходное изображение; 1 — выбранный цвет с полной силой.",
+        0, 1,
+        function() return cfg.WorldTintStrength end,
+        function(v)
+            cfg.WorldTintStrength = math.floor(v * 100 + 0.5) / 100
+        end,
+        f2)
+
+    P.slider("Прозрачность цветового фильтра",
+        "0 — фильтр полностью применяется; 1 — фильтр не влияет на изображение.",
+        0, 1,
+        function() return cfg.WorldTintTransparency end,
+        function(v)
+            cfg.WorldTintTransparency =
+                math.floor(v * 100 + 0.5) / 100
+        end,
+        f2)
+
+    do
+        local channels = {
+            { title = "Сила красной составляющей", key = "WorldTintRedStrength" },
+            { title = "Сила зелёной составляющей", key = "WorldTintGreenStrength" },
+            { title = "Сила синей составляющей", key = "WorldTintBlueStrength" },
+        }
+
+        for _, channel in ipairs(channels) do
+            local key = channel.key
+
+            P.slider(channel.title,
+                "0 — не применять выбранное значение этого канала; 1 — применять полностью. Это цветовой фильтр, не дополнительное освещение.",
+                0, 1,
+                function() return cfg[key] end,
+                function(v)
+                    cfg[key] = math.floor(v * 100 + 0.5) / 100
+                end,
+                f2)
+        end
+    end
 
           
         P.header("FPS и память")
@@ -1928,47 +1386,18 @@ do
 
     P.finish()
 end
-
 ---------------- обновление переключателей
 function refreshToggles()
-    for _, t in ipairs(togList) do
-        menuStyle.setSwitch(t.btn, cfg[t.key] == 1)
+    for _, toggle in ipairs(togList) do
+        menuStyle.setSwitch(
+            toggle.btn,
+            cfg[toggle.key] == 1
+        )
     end
-
-    dirsBtn.Text = "Направлений: " .. cfg.S2_Dirs
-    dirsBtn.BackgroundColor3 = ON
-
-    local c2 = pressColor(cfg.S2_Color)
-    color2Btn.BackgroundColor3 = c2
-    color2Btn.TextColor3 = (c2 == WHITE) and DARK or WHITE
-
-    local cb = pressColor(cfg.BtnColor)
-    colorBtn.BackgroundColor3 = cb
-    colorBtn.TextColor3 = (cb == WHITE) and DARK or WHITE
-
-    local all = true
-    for _, k in ipairs(KEYS) do
-        local on = cfg[K(k.id, "On")] == 1
-        if not on then all = false end
-        local cell = gridCells[k.id]
-        if selectMode then
-            cell.BackgroundColor3 = (k.id == selId) and Color3.fromRGB(200, 150, 0) or menuStyle.row
-        else
-            cell.BackgroundColor3 = on and ON or menuStyle.row
-        end
-    end
-    modeBtn.Text = selectMode and "ВЫБОР ⇄" or "ПОКАЗ ⇄"
-    modeBtn.BackgroundColor3 = selectMode and Color3.fromRGB(200, 150, 0) or Color3.fromRGB(80, 80, 80)
-    allBtn.Text = all and "Скрыть все кнопки" or "Показать все кнопки"
-    allBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
 end
+
 refreshToggles()
 
-onSelect = function()
-    refreshScale()
-    refreshToggles()
-    applyVisual()
-end
 
 ---------------- вкладки: переключение
 local function showTab(name)
@@ -2018,8 +1447,6 @@ makeHelp(panel, HELP_X, 420, "KILL SCRIPT",
 local function setEdit(on)
     editMode = on
     stick1.reset()
-    stick2.reset()
-    clearButtons()
     menuStyle.switches[editBtn].caption.Text = on and "Перемещение (тяни элементы)" or "Перемещение"
     menuStyle.setSwitch(editBtn, on)
     applyVisual()
@@ -2033,7 +1460,6 @@ onTap(resetBtn, function()
     panel.Position = UDim2.fromScale(cfg.PanelX, cfg.PanelY)
     pressed = {}
     stick1.reset()
-    stick2.reset()
     applyLayout()
     for _, r in ipairs(refreshers) do r() end
     refreshToggles()
@@ -2299,7 +1725,7 @@ do
 end
 -- DIRECTIONAL JUMP + PLAYER LINES: end runtime
 
----------------------------------------------------------------- ОБЛАСТЬ МЯЧА: ТОЛЬКО ЗАЛИВКА
+---------------------------------------------------------------- ОБЛАСТЬ МЯЧА: СТАТИЧЕСКАЯ ЗАЛИВКА
 do
     local CS = game:GetService("CollectionService")
     local tracked = {}
@@ -2370,55 +1796,11 @@ do
         local transparency = bounded(
             cfg.HitboxFillTransparency, 1, 0, 1
         )
-                local color
-
-        if cfg.HitboxRainbowOn == 1 then
-            local period = bounded(
-                cfg.HitboxRainbowPeriod, 8, 2, 30
-            )
-            local saturation = bounded(
-                cfg.HitboxRainbowSaturation, 1, 0, 1
-            )
-            local brightness = bounded(
-                cfg.HitboxRainbowBrightness, 1, 0, 1
-            )
-
-            if cfg.HitboxCustomCycle == 1 then
-                local function cycleColor(index)
-                    local prefix = "Cycle" .. index
-
-                    return Color3.fromRGB(
-                        bounded(cfg[prefix .. "R"], 255, 0, 255),
-                        bounded(cfg[prefix .. "G"], 255, 0, 255),
-                        bounded(cfg[prefix .. "B"], 255, 0, 255)
-                    )
-                end
-
-                local phase = (os.clock() / period) % 1
-                local position = phase * 3
-                local first = math.floor(position) + 1
-                local second = first % 3 + 1
-                local fraction = position - math.floor(position)
-
-                color = cycleColor(first):Lerp(
-                    cycleColor(second),
-                    fraction
-                )
-            else
-                color = Color3.fromHSV(
-                    (os.clock() / period) % 1,
-                    saturation,
-                    brightness
-                )
-            end
-        else
-            color = Color3.fromRGB(
-                bounded(cfg.HitboxR, 0, 0, 255),
-                bounded(cfg.HitboxG, 255, 0, 255),
-                bounded(cfg.HitboxB, 255, 0, 255)
-            )
-        end
-
+        local color = Color3.fromRGB(
+            bounded(cfg.HitboxR, 0, 0, 255),
+            bounded(cfg.HitboxG, 255, 0, 255),
+            bounded(cfg.HitboxB, 255, 0, 255)
+        )
 
         for ball, data in pairs(tracked) do
             if not CS:HasTag(ball, "Ball")
@@ -2465,7 +1847,10 @@ do
                     fill.Transparency = transparency
                 end
 
-                fill.Visible = transparency < 1
+                local visible = transparency < 1
+                if fill.Visible ~= visible then
+                    fill.Visible = visible
+                end
             end
         end
     end
@@ -2473,14 +1858,13 @@ do
     local removedConnection =
         CS:GetInstanceRemovedSignal("Ball"):Connect(removeBall)
 
-    -- Проверяем настройки и новые мячи 5 раз в секунду.
-    -- Перемещение заливки наследуется от Adornee автоматически.
     local heartbeatConnection = RunService.Heartbeat:Connect(function(dt)
-        elapsed += dt
+        if stopped then return end
 
-        local interval = cfg.HitboxRainbowOn == 1 and 0.05 or 0.2
-        if elapsed < interval then return end
+        elapsed += dt
+        if elapsed < 0.2 then return end
         elapsed = 0
+
         update()
     end)
 
@@ -2546,14 +1930,6 @@ local function cleanup()
 
     safely("сброс джойстика 1", function()
         stick1.reset()
-    end)
-
-    safely("сброс джойстика 2", function()
-        stick2.reset()
-    end)
-
-    safely("сброс кнопок", function()
-        clearButtons()
     end)
 
     for frame in pairs(hidden) do
@@ -2892,16 +2268,46 @@ do
         correction.Brightness = grey and -0.12 or 0
         correction.Contrast = grey and 0.05 or 0
 
-        correction.TintColor = tintEnabled
-            and Color3.fromRGB(
-                boundedNumber(cfg.WorldTintR, 255, 0, 255),
-                boundedNumber(cfg.WorldTintG, 255, 0, 255),
-                boundedNumber(cfg.WorldTintB, 255, 0, 255)
-            )
-            or Color3.new(1, 1, 1)
+        local selected = Color3.fromRGB(
+            boundedNumber(cfg.WorldTintR, 255, 0, 255),
+            boundedNumber(cfg.WorldTintG, 255, 0, 255),
+            boundedNumber(cfg.WorldTintB, 255, 0, 255)
+        )
+
+        local redStrength = boundedNumber(
+            cfg.WorldTintRedStrength, 1, 0, 1
+        )
+        local greenStrength = boundedNumber(
+            cfg.WorldTintGreenStrength, 1, 0, 1
+        )
+        local blueStrength = boundedNumber(
+            cfg.WorldTintBlueStrength, 1, 0, 1
+        )
+
+        -- Нейтральный множитель канала — 1, а не 0.
+        -- Поэтому выключенный канал не затемняет изображение.
+        local channelTint = Color3.new(
+            1 + (selected.R - 1) * redStrength,
+            1 + (selected.G - 1) * greenStrength,
+            1 + (selected.B - 1) * blueStrength
+        )
+
+        local strength = boundedNumber(
+            cfg.WorldTintStrength, 1, 0, 1
+        )
+        local transparency = boundedNumber(
+            cfg.WorldTintTransparency, 0, 0, 1
+        )
+
+        local amount = tintEnabled
+            and strength * (1 - transparency)
+            or 0
+
+        correction.TintColor =
+            Color3.new(1, 1, 1):Lerp(channelTint, amount)
 
         correction.Enabled =
-            grey or saturation ~= 0 or tintEnabled
+            grey or saturation ~= 0 or amount > 0
     end
 
 
@@ -2925,6 +2331,12 @@ do
         "WorldTintR",
         "WorldTintG",
         "WorldTintB",
+        "WorldTintStrength",
+        "WorldTintTransparency",
+        "WorldTintRedStrength",
+        "WorldTintGreenStrength",
+        "WorldTintBlueStrength",
+
     }
 
     local previousValues = {}
