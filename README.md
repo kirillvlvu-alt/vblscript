@@ -44,6 +44,15 @@ end
 ---------------------------------------------------------------- данные
 
 local DEFAULT = {
+    LandingR = 70,
+    LandingG = 255,
+    LandingB = 130,
+    LandingOpacity = 0.8,
+    LandingSize = 2,
+    LandingGlowOn = 1,
+    LandingGlowStrength = 0.25,
+
+    MiraiPredictionOn = 0,
     LightTexturesOn = 0,
     DirectionalJumpOn = 0,
     LightGraphicsOn = 0,
@@ -1223,6 +1232,42 @@ do
 
     P.palette("Цвет заливки", "Hitbox")
     
+    P.header("Прогноз полёта мяча")
+
+    P.toggle("Метка приземления Mirai",
+        "Только прогноз приземления через игровой BallSim. Без линии и активации способности. Не учитывает будущие удары игроков.",
+        "MiraiPredictionOn")
+
+    P.palette("Цвет метки приземления", "Landing")
+
+    P.slider("Непрозрачность метки",
+        "0 — невидимая; 1 — полностью видимая.",
+        0, 1,
+        function() return cfg.LandingOpacity end,
+        function(v)
+            cfg.LandingOpacity = math.floor(v * 100 + 0.5) / 100
+        end, f2)
+
+    P.slider("Размер метки",
+        "Диаметр диска в studs.",
+        0.5, 6,
+        function() return cfg.LandingSize end,
+        function(v)
+            cfg.LandingSize = math.floor(v * 10 + 0.5) / 10
+        end, f1)
+
+    P.toggle("Ореол метки",
+        "Полупрозрачные диски вокруг метки. Без изменения освещения мира.",
+        "LandingGlowOn")
+
+    P.slider("Сила ореола",
+        "Непрозрачность дополнительных слоёв.",
+        0, 0.6,
+        function() return cfg.LandingGlowStrength end,
+        function(v)
+            cfg.LandingGlowStrength = math.floor(v * 100 + 0.5) / 100
+        end, f2)
+
     P.header("Ball Predict")
 
     P.toggle("Предикт линии",
@@ -1285,259 +1330,6 @@ do
         "LightTexturesOn")
 
 
-    -- NyxDesyncIntegration
-    do
-        local desyncFlags = {
-
-    ["S2PhysicsSenderRate"] = 1,
-    ["PhysicsSenderMaxBandwidthBps"] = 10,
-    ["ClientPacketMaxDelayMs"] = 0,
-    ["DFIntReplicatorPhysicsSendRate"] = 1,
-    ["DFIntReplicatorMaxSendBandwidthBps"] = 10,
-    ["DFIntPhysicsSenderMaxBandwidthBpsScaling"] = 1,
-    ["DFIntReplicatorMaxOutgoingPacketSize"] = 1,
-    ["DFIntPhysicsSendLatencyMs"] = 1000,
-    ["DFIntClientToServerUpdateRate"] = 1,
-    ["DFIntServerToClientUpdateRate"] = 1,
-    ["DFIntMaxReplicationLagMs"] = 10000,
-    ["DFFlagDisablePredictionMerge"] = true,
-    ["DFFlagForceFullHumanoidStateSend"] = true,
-    ["DFFlagEnableAdaptiveTimestepping"] = false,
-    ["DFFlagUseNewAnimationStreaming"] = false,
-    ["DFFlagDisablePhysicsInterpolation"] = true,
-    ["DFFlagDebugSimMissedSteps"] = true,
-    ["DFIntSimMaxMissedSteps"] = 0,
-    ["DFIntMinClientSimulationRadius"] = 2147000000,
-    ["DFIntMaxClientSimulationRadius"] = 2147000000,
-    ["DFIntAnimationMinFrameRate"] = 1,
-    ["DFIntAnimationMaxFrameRate"] = 1,
-    ["DFIntAnimationBlendTime"] = 0,
-    ["DFIntAnimationSkipThreshold"] = 0,
-    ["DFFlagDisableAnimationInterpolation"] = true,
-    ["DFFlagUseLegacyAnimationSystem"] = true,
-    ["DFIntAnimationLODDistance"] = 0,
-    ["DFIntRakNetResendTimeoutMs"] = 1,
-    ["DFFlagDisablePacketBundling"] = true,
-    ["DFIntNetworkSimulatePacketLossPercent"] = 90,
-    ["DFIntNetworkJitterMs"] = 500,
-    ["DFFlagEnableJitterAmplification"] = true,
-    ["DFFlagDisableNetworkCompression"] = true,
-    ["DFIntNetworkReplicationPriorityThreshold"] = 0,
-    ["DFFlagDisableReceiveOrdering"] = true,
-    ["DFIntMaxPhysicsStepsPerSecond"] = 1,
-    ["DFFlagDisableClientPhysicsPrediction"] = true,
-    ["DFIntClientPhysicsInterpolationDelayMs"] = 1000,
-    ["DFFlagSimPhysicsSenderUnthrottled"] = false,
-    ["DFIntAnimationFrameBlendWeight"] = 0,
-    ["DFFlagForceUpdateAllAnimations"] = true,
-    ["DFIntMaxAnimationInstances"] = 1,
-    ["WorldStepMax"] = 99999999,
-    ["WorldStepsOffsetAdjustRate"] = -20000,
-    ["MaxMissedWorldStepsRemembered"] = 0,
-    ["DebugDefaultTargetWorldStepsPerFrame"] = 0,
-    ["BandwidthManagerApplicationDefaultBps"] = 1024000,
-    ["BandwidthManagerDataSenderMaxWorkCatchupMs"] = 8,
-    ["MemCacheMaxCapacityMB"] = 256,
-    ["TaskSchedulerMaxTempArenaSizeBytes"] = 2147483647,
-    ["TaskSchedulerBackgroundCycleRateMs"] = 1,
-    ["ResetCacheOnLeaveGame"] = true,
-    ["ClientPacketExcessMicroseconds"] = 1000,
-    ["ClientPacketHealthyAllocationPercent"] = 20,
-    ["ClientPacketMaxFrameMicroseconds"] = 200,
-    ["ClientPacketMinMicroseconds"] = 1,
-    ["LargePacketQueueSizeCutoffMB"] = 1000,
-    ["MaxProcessPacketsJobScaling"] = 5000000,
-    ["MaxProcessPacketsStepsAccumulated"] = 5,
-    ["MaxProcessPacketsStepsPerCyclic"] = 5000,
-    ["MaxWaitTimeBeforeForcePacketProcessMS"] = 1,
-    ["NetworkStopProducingPacketsToProcessThresholdMs"] = 0,
-    ["SpecifyNetworkReplicatorScope"] = true,
-    ["SpecifyNetworkReplicatorScopeForItems"] = true,
-    ["RakNetEnablePoll"] = true,
-    ["SampleAndRefreshRakPing"] = true,
-    ["RakNetLoopMs"] = 1,
-    ["RakNetMinAckGrowthPercent"] = 0,
-    ["RakNetNakResendDelayMs"] = 1000,
-    ["RakNetResendRttMultiple"] = 10,
-    ["RakNetSelectTimeoutMs"] = 1,
-    ["DFFlagDebugMechanismInterpolationWorldSpace"] = true,
-    ["DFFlagSimLocalBallSocketInterpolation"] = true,
-    ["DFIntCheckPVDifferencesForInterpolationMinRotVelThresholdRadsPerSecHundredth"] = 0,
-    ["DFIntCheckPVDifferencesForInterpolationMinVelThresholdStudsPerSecHundredth"] = 0,
-    ["DFIntGameplayNetInterpolationDistanceCorrectionSampleMillionth"] = 1000000,
-    ["DFIntInterpolationFramePositionThresholdMillionth"] = 5,
-    ["DFIntInterpolationFrameRotVelocityThresholdMillionth"] = 1,
-    ["DFIntInterpolationFrameVelocityThresholdMillionth"] = 5,
-    ["DFIntInterpolationMinAssemblyCount"] = 1,
-    ["DFIntInterpolationNumMechanismsBatchSize"] = 1,
-    ["DFIntInterpolationNumMechanismsPerTask"] = 4,
-    ["DFIntInterpolationNumParallelTasks"] = 350,
-    ["DFIntMaxInterpolationRecursionsBeforeCheck"] = 50,
-    ["DFIntNumFramesToKeepAfterInterpolation"] = 2,
-    ["FFlagInterpolationAwareTargetTime"] = false,
-    ["FIntInterpolationMaxDelayMSec"] = 5000,
-    ["DFIntTargetTimeDelayFacctorTenths"] = 13,
-    ["DFIntMaxAverageFrameDelayExceedFactor"] = 0,
-    ["DFIntMaxFrameBufferSize"] = 4,
-    ["DFFlagPlayerHumanoidPropertyUpdateRestrict"] = false,
-    ["DFIntTimestepArbiterBoundingBoxIntersectionThresholdThou2"] = 1073741823,
-    ["DFIntGameNetPVHeaderRotationOrientIdToleranceExponent"] = -2147483647,
-    ["DFIntTimestepArbiterVelocityCriteriaThresholdTwoDt"] = 2147483646,
-    ["DFIntTimestepArbiterAngAccelerationThresholdThou"] = 1073741823,
-    ["DFIntGameNetPVHeaderTranslationZeroCutoffExponent"] = -5000,
-    ["DFIntRaknetBandwidthInfluxHundredthsPercentageV2"] = 10000,
-    ["DFIntDebugDefaultTargetWorldStepsPerFrame"] = -2147483648,
-    ["DFIntSimExplicitlyCappedTimestepMultiplier"] = 2147483646,
-    ["DFIntSimOwnedNOUCountThresholdMillionth"] = 2147483647,
-    ["DFIntMegaReplicatorNetworkQualityProcessorUnit"] = 10,
-    ["DFIntMemoryUtilityCurveBaseHundrethsPercent"] = 10000,
-    ["DFIntTimestepArbiterHumanoidTurningVelThreshold"] = 1,
-    ["DFIntTimestepArbiterHumanoidLinearVelThreshold"] = 1,
-    ["DFIntRaknetBandwidthPingSendEveryXSeconds"] = 1,
-    ["DFIntMemoryUtilityCurveTotalMemoryReserve"] = 0,
-    ["DFIntStreamJobNOUVolumeLengthCap"] = 2147483647,
-    ["DFIntWaitOnUpdateNetworkLoopEndedMS"] = 5000,
-    ["DFIntGameNetDontSendRedundantNumTimes"] = 1,
-    ["DFIntWaitOnRecvFromLoopEndedMS"] = 100,
-    ["DFIntNumAssetsMaxToPreload"] = 9999999,
-    ["DFIntAssetPreloading"] = 9999999,
-    ["DFIntCodecMaxOutgoingFrames"] = 10000,
-    ["DFIntCodecMaxIncomingPackets"] = 100,
-    ["DFIntPlayerNetworkUpdateQueueSize"] = 20,
-    ["DFIntPlayerNetworkUpdateRate"] = 1,
-    ["DFIntServerPhysicsUpdateRate"] = 1,
-    ["DFIntMaxAcceptableUpdateDelay"] = 10000,
-    ["DFIntCanHideGuiGroupId"] = 32380007,
-    ["DFIntNetworkLatencyTolerance"] = 1000,
-    ["DFIntOptimizePingThreshold"] = 50,
-    ["DFIntNetworkPrediction"] = 120,
-    ["DFIntConnectionMTUSize"] = 900,
-    ["DFIntServerTickRate"] = 1,
-    ["DFIntDataSenderRate"] = 1,
-    ["DFStringTelemetryV2Url"] = "0.0.0.0",
-    ["FFlagDebugEnableFastEventProcessing"] = true,
-    ["FFlagDebugEnableNewWebView2DevTool"] = true,
-    ["FFlagLargeReplicatorSerializeRead3"] = true,
-    ["FFlagDebugNextGenRepAttributeRep"] = true,
-    ["FFlagImproveShiftLockTransition"] = true,
-    ["FFlagPropertiesEnableTelemetry"] = false,
-    ["FFlagMessageBusCallOptimization"] = true,
-    ["FFlagOptimizeNetworkTransport"] = true,
-    ["FFlagEnableTelemetryProtocol"] = false,
-    ["FFlagEnableTelemetryService1"] = false,
-    ["FFlagUserShowGuiHideToggles"] = true,
-    ["FFlagOpenTelemetryEnabled2"] = false,
-    ["FFlagDebugEnableFastSignal"] = true,
-    ["FFlagEnableQuickGameLaunch"] = true,
-    ["FFlagEnableSoundPreloading"] = true,
-    ["FFlagSimlslandizerManager"] = false,
-    ["FFlagLargeReplicatorEnabled9"] = true,
-    ["FFlagLargeReplicatorRead5"] = true,
-    ["FFlagOptimizeServerTickRate"] = true,
-    ["FFlagOptimizeNetworkRouting"] = true,
-    ["FFlagUserInputLatencyFix"] = true,
-    ["FFlagAdServiceEnabled"] = false,
-    ["FFlagOptimizeNetwork"] = true,
-    ["FFlagLuauCodegen"] = true,
-    ["FIntMaxTimestepMultiplierIntegrationError"] = 2147483647,
-    ["FIntMaxTimestepMultiplierAcceleration"] = 2147483647,
-    ["FIntMaxTimestepMultiplierVelocity"] = 2147483647,
-    ["FIntRakNetResendBufferArrayLength"] = 128,
-    ["FIntActivatedCountTimerMSKeyboard"] = 1,
-    ["FIntActivatedCountTimerMSMouse"] = 1,
-    ["FIntCLI20390_2"] = 1,
-    ["FLogNetwork"] = 7,
-}
-
-
-        local function desyncSetFlag(flag, value)
-    if type(setfflag) == "function" then
-        local ok = pcall(setfflag, flag, value)
-        if ok then return true end
-    end
-    if debug and type(debug.setfflag) == "function" then
-        local ok = pcall(debug.setfflag, flag, value)
-        if ok then return true end
-    end
-    return false
-end
-
-
-        local busy = false
-        local finished = false
-        local desyncButton
-
-        P.header("Desync")
-
-        desyncButton = P.action("Применить Desync",
-            "Применяет флаги из message.txt без FPS-флагов. Может вызвать откаты, разрыв соединения и зависания. Прежние значения не сохраняются; KILL SCRIPT их не восстанавливает.",
-            function()
-                if busy or finished or not alive then return end
-                busy = true
-                desyncButton.Text = "Desync: выполняется..."
-
-                task.spawn(function()
-                    local function setStatus(text)
-                        if alive and desyncButton.Parent then
-                            desyncButton.Text = text
-                        end
-                    end
-
-                    -- Отдельная операция из исходного message.txt.
-                    -- Наличие/доступность этого метода не предполагается.
-                    local sendRateOk, sendRateError = pcall(function()
-                        game:GetService("NetworkClient"):SetSendRate(1)
-                    end)
-
-                    if not sendRateOk then
-                        warn("[Nyx Desync] SetSendRate: "
-                            .. tostring(sendRateError))
-                    end
-
-                    local attempted = 0
-                    local noException = 0
-                    local rejected = 0
-
-                    for flag, value in pairs(desyncFlags) do
-                        if not alive then
-                            busy = false
-                            return
-                        end
-
-                        attempted += 1
-
-                        if desyncSetFlag(flag, value) then
-                            noException += 1
-                        else
-                            rejected += 1
-                        end
-
-                        task.wait(0.05)
-                    end
-
-                    busy = false
-                    finished = true
-
-                    setStatus(string.format(
-                        "Desync: %d/%d вызовов без ошибки",
-                        noException,
-                        attempted
-                    ))
-
-                    print(string.format(
-                        "[Nyx Desync] Без исключения: %d; отклонено: %d; "
-                        .. "SetSendRate без исключения: %s. "
-                        .. "Изменение значений и эффект не проверены.",
-                        noException,
-                        rejected,
-                        tostring(sendRateOk)
-                    ))
-                end)
-            end)
-    end
-
-
-    
     P.header("Оформление мира")
 
     P.toggle("Grey Sky",
@@ -1720,7 +1512,26 @@ end
 
 onTap(editBtn, function() setEdit(not editMode) end)
 
+local resetConfirmUntil = 0
+
 onTap(resetBtn, function()
+    local now = os.clock()
+    if now > resetConfirmUntil then
+        resetConfirmUntil = now + 5
+        local token = resetConfirmUntil
+        resetBtn.Text = "Подтвердить?"
+
+        task.delay(5, function()
+            if resetBtn.Parent and resetConfirmUntil == token then
+                resetConfirmUntil = 0
+                resetBtn.Text = "Сбросить"
+            end
+        end)
+        return
+    end
+
+    resetConfirmUntil = 0
+    resetBtn.Text = "Сбросить"
     for k, v in pairs(DEFAULT) do cfg[k] = v end
     gear.Position = UDim2.fromScale(cfg.GearX, cfg.GearY)
     panel.Position = UDim2.fromScale(cfg.PanelX, cfg.PanelY)
@@ -3450,4 +3261,316 @@ do
     end
 
     refresh()
+end
+
+
+---------------------------------------------------------------- НЕЗАВИСИМОЕ ПРЕДСКАЗАНИЕ ПОЛЁТА MIRAI
+-- NyxIndependentMiraiPrediction
+do
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local CollectionService = game:GetService("CollectionService")
+    local stopped = false
+    local elapsed = 0
+    local Physics
+    local BallSim
+    local BallController
+    local initialized = false
+    local failureReported = false
+    local tracked = {}
+
+    local folder = Instance.new("Folder")
+    folder.Name = "NyxMiraiPrediction"
+
+    local previousOwns = extras.owns
+    local ownsWrapper = function(object)
+        return object == folder
+            or object:IsDescendantOf(folder)
+            or previousOwns(object)
+    end
+    extras.owns = ownsWrapper
+    folder.Parent = WS
+
+    local function destroyBall(ball)
+        local data = tracked[ball]
+        if not data then return end
+        tracked[ball] = nil
+        data.container:Destroy()
+    end
+
+    local function clear()
+        while next(tracked) do
+            destroyBall(next(tracked))
+        end
+    end
+
+    local function initialize()
+        if initialized then return true end
+        if failureReported then return false end
+
+        local ok, err = pcall(function()
+            local common = assert(
+                ReplicatedStorage:FindFirstChild("Common"),
+                "Common не найден"
+            )
+            local packages = assert(
+                ReplicatedStorage:FindFirstChild("Packages"),
+                "Packages не найден"
+            )
+
+            Physics = require(assert(
+                common:FindFirstChild("Physics"),
+                "Common.Physics не найден"
+            ))
+
+            local Knit = require(assert(
+                packages:FindFirstChild("Knit"),
+                "Packages.Knit не найден"
+            ))
+
+            BallSim = assert(Physics.BallSim, "Physics.BallSim отсутствует")
+            BallController = Knit.GetController("BallController")
+
+            assert(
+                BallController and type(BallController.ActiveBalls) == "table",
+                "BallController.ActiveBalls недоступен"
+            )
+        end)
+
+        if not ok then
+            failureReported = true
+            warn("[Nyx Mirai Prediction] " .. tostring(err))
+            return false
+        end
+
+        initialized = true
+        return true
+    end
+
+    local function makePart(name, parent)
+        local part = Instance.new("Part")
+        part.Name = name
+        part.Anchored = true
+        part.CanCollide = false
+        part.CanTouch = false
+        part.CanQuery = false
+        part.CastShadow = false
+        part.Material = Enum.Material.Neon
+        part.Color = Color3.fromRGB(70, 220, 255)
+        part.Transparency = 1
+        part.Size = Vector3.new(0.06, 0.06, 0.06)
+        part.Parent = parent
+        return part
+    end
+
+    local function createBall(ball)
+        local container = Instance.new("Folder")
+        container.Name = "LandingMarker"
+        container.Parent = folder
+
+        local discs = {}
+        for index = 1, 4 do
+            local disc = makePart("LandingDisc", container)
+            disc.Shape = Enum.PartType.Cylinder
+            discs[index] = disc
+        end
+
+        local data = {
+            container = container,
+            discs = discs,
+        }
+        tracked[ball] = data
+        return data
+    end
+
+    local function predict(ball)
+        local original = ball.Sim
+        if not original or original.Invalid or original.Grounded then
+            return nil
+        end
+
+        -- Как в предоставленном CustomRender: отдельная симуляция,
+        -- не запись в настоящее ball.Sim.
+        local simulation = BallSim.new(
+            original.Position,
+            original.Velocity,
+            nil,
+            ball.ID
+        )
+        simulation.GravityMultiplier = original.GravityMultiplier or 1
+        simulation.Acceleration = original.Acceleration or Vector3.zero
+        simulation.Jerk = original.Jerk or Vector3.zero
+
+        local points = { original.Position }
+        local landing
+        local dt = 1 / 30
+
+        -- До 5 секунд, максимум 150 шагов на один прогноз.
+        for step = 1, 150 do
+            local collisions = BallSim.advance(simulation, dt)
+
+            if simulation.Invalid then break end
+
+            if collisions then
+                for _, collision in collisions do
+                    if collision.Instance
+                        and not CollectionService:HasTag(
+                            collision.Instance, "BallCollideOnly"
+                        )
+                        and collision.Normal.Y >= 0.7 then
+                        landing = collision.Position
+                    end
+                end
+            end
+
+            if landing then
+                points[#points + 1] = landing
+                break
+            end
+
+            if simulation.Grounded then
+                local height = Physics.calculateFloorHeight(
+                    simulation.Position
+                )
+                landing = Vector3.new(
+                    simulation.Position.X,
+                    height or simulation.Position.Y,
+                    simulation.Position.Z
+                )
+                points[#points + 1] = landing
+                break
+            end
+
+            -- Отрисовка с интервалом около 0.2 секунды полёта.
+
+        end
+
+        if not landing then return nil end
+        return points, landing
+    end
+
+
+    -- NyxSmoothPredictionPatch
+    local function number(value, fallback, low, high)
+        if type(value) ~= "number" or value ~= value
+            or value == math.huge or value == -math.huge then
+            return fallback
+        end
+        return math.clamp(value, low, high)
+    end
+
+    local function drawMarker(data, position)
+        local diameter = number(cfg.LandingSize, 2, 0.5, 6)
+        local opacity = number(cfg.LandingOpacity, 0.8, 0, 1)
+        local glow = cfg.LandingGlowOn == 1
+            and number(cfg.LandingGlowStrength, 0.25, 0, 0.6)
+            or 0
+
+        local color = Color3.fromRGB(
+            number(cfg.LandingR, 70, 0, 255),
+            number(cfg.LandingG, 255, 0, 255),
+            number(cfg.LandingB, 130, 0, 255)
+        )
+
+        for index, disc in ipairs(data.discs) do
+            local scale = index == 1 and 1 or (1 + (index - 1) * 0.22)
+            local layerOpacity = index == 1
+                and opacity
+                or glow * opacity / (index - 1)
+
+            disc.Color = color
+            disc.Size = Vector3.new(
+                0.012,
+                diameter * scale,
+                diameter * scale
+            )
+
+            -- Разные высоты предотвращают совпадение поверхностей.
+            -- Центральный слой выше внешних.
+            disc.CFrame = CFrame.new(
+                position + Vector3.new(0, 0.06 - index * 0.009, 0)
+            ) * CFrame.Angles(0, 0, math.pi * 0.5)
+
+            disc.Transparency = 1 - layerOpacity
+        end
+    end
+
+    local function update()
+        if stopped or not alive then return end
+
+        if cfg.MiraiPredictionOn ~= 1 then
+            clear()
+            return
+        end
+
+        if not initialize() or stopped or not alive then return end
+        if cfg.MiraiPredictionOn ~= 1 then return end
+
+        local selected = {}
+        local count = 0
+
+        for _, ball in pairs(BallController.ActiveBalls) do
+            local sim = ball.Sim
+
+            if sim and not sim.Invalid and not sim.Grounded then
+                count += 1
+                selected[ball] = true
+
+                local ok, points, landing = pcall(predict, ball)
+
+                if ok and landing then
+                    local data = tracked[ball] or createBall(ball)
+                    drawMarker(data, landing)
+                else
+                    -- Не показываем устаревшую точку после удара.
+                    destroyBall(ball)
+
+                    if not ok then
+                        error(points)
+                    end
+                end
+
+                if count >= 2 then break end
+            end
+        end
+
+        for ball in pairs(tracked) do
+            if not selected[ball] then
+                destroyBall(ball)
+            end
+        end
+    end
+
+    local connection = RunService.Heartbeat:Connect(function(dt)
+        if stopped or not alive then return end
+
+        elapsed += dt
+        if elapsed < 0.1 then return end
+        elapsed = 0
+
+        local ok, err = pcall(update)
+        if not ok then
+            clear()
+            cfg.MiraiPredictionOn = 0
+            refreshToggles()
+            warn(
+                "[Nyx Mirai Prediction] Отключено после ошибки: "
+                .. tostring(err)
+            )
+        end
+    end)
+
+    local previousCleanup = extras.cleanup
+    function extras.cleanup()
+        if not stopped then
+            stopped = true
+            connection:Disconnect()
+            clear()
+            folder:Destroy()
+
+            if extras.owns == ownsWrapper then
+                extras.owns = previousOwns
+            end
+        end
+        previousCleanup()
+    end
 end
